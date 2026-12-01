@@ -1,6 +1,6 @@
 #pragma once
 #include "doctest/doctest.h"
-
+#include <iostream>
 #include <cxx/jsonrpc/server.hpp>
 
 using namespace jsonrpc;
@@ -46,7 +46,14 @@ public:
 
   void VerifyNotificationResult() { VerifyNotificationResult( this->raw_response ); }
 
-  static void VerifyNotificationResult( std::string& raw_response ) { REQUIRE( raw_response.empty() ); }
+  static void VerifyNotificationResult( std::string& raw_response )
+  {
+    if(!raw_response.empty())
+    {
+      std::cout<< "Notification response: "<<raw_response<<std::endl;
+    }
+    REQUIRE( raw_response.empty() );
+  }
 
   nlohmann::json VerifyMethodError( int code, const std::string& message, const nlohmann::json& id )
   {

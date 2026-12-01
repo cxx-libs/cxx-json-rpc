@@ -37,7 +37,7 @@ public:
 
   CXX_JSONRPC_API nlohmann::json getProcedures() { return m_dispatcher.listProcedures(); }
 
-  CXX_JSONRPC_API std::string HandleRequest( const std::string& requestString )
+  CXX_JSONRPC_API std::string HandleRequest( const std::string_view requestString )
   {
     try
     {
@@ -50,22 +50,21 @@ public:
           nlohmann::json json{ { "jsonrpc", "2.0" }, { "id", nullptr }, { "error", { { "code", invalid_request }, { "message", "invalid request: empty batch" } } } };
           return json.dump();
         }
-        nlohmann::json result = nlohmann::json::array();
+        std::string ret{"["};
         for( nlohmann::json& r: request )
         {
-          nlohmann::json res = this->HandleSingleRequest( r );
-          if( !res.is_null() ) result.push_back( std::move( res ) );
+          if(ret.size() > 1) ret += ",";
+          ret += HandleSingleRequest( r ).value_or("");
         }
-
-        if( result.empty() ) return {};
-        return result.dump();
+        if( ret.size() == 1 ) return {};
+        else
+        {
+          return ret + "]";
+        }
       }
       else if( request.is_object() )
       {
-        const nlohmann::json res = HandleSingleRequest( request );
-        if( !res.is_null() ) return res.dump();
-        else
-          return {};
+        return HandleSingleRequest( request ).value_or("");
       }
       else
         return nlohmann::json{ { "id", nullptr }, { "error", { { "code", invalid_request }, { "message", "invalid request: expected array or object" } } }, { "jsonrpc", "2.0" } }.dump();
@@ -78,7 +77,7 @@ public:
 
 private:
   Dispatcher     m_dispatcher;
-  nlohmann::json HandleSingleRequest( nlohmann::json& request )
+  std::optional<std::string> HandleSingleRequest( nlohmann::json& request )
   {
     nlohmann::json id = nullptr;
     if( request.contains( "id" ) && ( request["id"].is_number_integer() || request["id"].is_string() || request["id"].is_null() ) ) { id = request["id"]; }
@@ -90,19 +89,19 @@ private:
     {
       nlohmann::json error = { { "code", e.code() }, { "message", e.message() } };
       if( !e.data().empty() ) error["data"] = nlohmann::json::parse( e.data() );
-      return nlohmann::json{ { "id", id }, { "error", error }, { "jsonrpc", "2.0" } };
+      return nlohmann::json{ { "id", id }, { "error", error }, { "jsonrpc", "2.0" } }.dump();
     }
     catch( const std::exception& e )
     {
-      return nlohmann::json{ { "id", id }, { "error", { { "code", internal_error }, { "message", std::string( "internal server error: " ) + e.what() } } }, { "jsonrpc", "2.0" } };
+      return nlohmann::json{ { "id", id }, { "error", { { "code", internal_error }, { "message", std::string( "internal server error: " ) + e.what() } } }, { "jsonrpc", "2.0" } }.dump();
     }
     catch( ... )
     {
-      return nlohmann::json{ { "id", id }, { "error", { { "code", internal_error }, { "message", std::string( "internal server error" ) } } }, { "jsonrpc", "2.0" } };
+      return nlohmann::json{ { "id", id }, { "error", { { "code", internal_error }, { "message", std::string( "internal server error" ) } } }, { "jsonrpc", "2.0" } }.dump();
     }
   }
 
-  nlohmann::json ProcessSingleRequest( nlohmann::json& request ) const
+  std::optional<std::string> ProcessSingleRequest( nlohmann::json& request ) const
   {
     if( !request.contains( "jsonrpc" ) || !request["jsonrpc"].is_string() || request["jsonrpc"] != "2.0" ) throw exception( invalid_request, R"(invalid request: missing jsonrpc field set to "2.0")" );
     if( !request.contains( "method" ) || !request["method"].is_string() ) throw exception( invalid_request, "invalid request: method field must be a string" );
@@ -115,15 +114,14 @@ private:
       try
       {
         m_dispatcher.InvokeNotification( request["method"], request["params"] );
-        return nlohmann::json();
       }
       catch( const std::exception& )
       {
-        return nlohmann::json();
       }
+      return std::nullopt;
     }
     else
-      return { { "jsonrpc", "2.0" }, { "id", request["id"] }, { "result", m_dispatcher.InvokeMethod( request["method"], request["params"] ) } };
+      return nlohmann::json{ { "jsonrpc", "2.0" }, { "id", request["id"] }, { "result", m_dispatcher.InvokeMethod( request["method"], request["params"] ) } }.dump();
   }
 };
 
