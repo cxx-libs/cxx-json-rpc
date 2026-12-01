@@ -14,14 +14,7 @@ namespace jsonrpc
 class Dispatcher
 {
 public:
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic push
-  #pragma GCC diagnostic ignored "-Weffc++"
-#endif
   CXX_JSONRPC_API explicit Dispatcher() = default;
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic pop
-#endif
   CXX_JSONRPC_API ~Dispatcher() noexcept = default;
 
   CXX_JSONRPC_API bool Add( const std::string& name, Method callback, const std::optional<std::vector<std::string>>& mapping )

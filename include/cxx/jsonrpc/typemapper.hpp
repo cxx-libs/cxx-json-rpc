@@ -167,18 +167,11 @@ template<typename K, typename V> struct type_mapper<std::unordered_map<K, V>>
 class param_t
 {
 public:
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic push
-  #pragma GCC diagnostic ignored "-Weffc++"
-#endif
   CXX_JSONRPC_API                     param_t() = default;
   template<typename T> static param_t from_type() { return param_t( cpp_type_name<T>(), type_mapper<std::decay_t<T>>::value ); }
 
 private:
   param_t( std::string_view cppType, nlohmann::json::value_t jt ) : cpp_type( cppType ), json_type( jt ) {}
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic pop
-#endif
 public:
   CXX_JSONRPC_API const std::string_view getType() const noexcept { return cpp_type; }
   CXX_JSONRPC_API const std::string_view getJSONType() const noexcept { return type_name( json_type ); }
@@ -194,10 +187,6 @@ private:
 template<typename ReturnType> class Procedure
 {
 public:
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic push
-  #pragma GCC diagnostic ignored "-Weffc++"
-#endif
   CXX_JSONRPC_API            Procedure( const Procedure& ) noexcept = delete;
   CXX_JSONRPC_API Procedure& operator=( const Procedure& ) noexcept = delete;
   CXX_JSONRPC_API            Procedure( Procedure&& ) noexcept      = default;
@@ -208,9 +197,6 @@ public:
     m_callable( std::move( f ) ), m_params( std::move( params ) ), m_description( description ? description.value() : std::string() )
   {
   }
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic pop
-#endif
 
   // Invoke function
   CXX_JSONRPC_API ReturnType operator()( const nlohmann::json& request ) const

@@ -75,11 +75,6 @@ private:
 class BatchResponse
 {
 public:
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic push
-  #pragma GCC diagnostic ignored "-Weffc++"
-#endif
-
   CXX_JSONRPC_API explicit BatchResponse( nlohmann::json&& response ) : response( std::move( response ) )
   {
     for( size_t i = 0; i < this->response.size(); ++i )
@@ -103,10 +98,6 @@ public:
         nullIds.push_back( i );
     }
   }
-
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic pop
-#endif
 
   template<typename T> T Get( const id_t& id )
   {
