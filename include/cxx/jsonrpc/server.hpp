@@ -12,14 +12,7 @@ namespace jsonrpc
 class JsonRpcServer
 {
 public:
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic push
-  #pragma GCC diagnostic ignored "-Weffc++"
-#endif
   CXX_JSONRPC_API explicit JsonRpcServer() = default;
-#if !defined( _WIN32 )
-  #pragma GCC diagnostic pop
-#endif
   CXX_JSONRPC_API ~JsonRpcServer() noexcept = default;
 
   CXX_JSONRPC_API bool Add( const std::string& name, Method callback, const std::initializer_list<std::string>& mapping = {} )
