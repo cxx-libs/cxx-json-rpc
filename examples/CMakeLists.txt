@@ -19,7 +19,7 @@ if(NOT TARGET httplib::httplib)
 endif()
 
 add_library(warehouse STATIC warehouse/warehouse.cpp warehouse/warehouse.hpp warehouse/types.h)
-target_include_directories(warehouse PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/warehouse>)
+target_include_directories(warehouse PUBLIC $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/examples/warehouse>)
 target_link_libraries(warehouse PUBLIC cxx-jsonrpc::cxx-jsonrpc)
 
 add_executable(example-inmemory memory.cpp inmemoryconnector.hpp)

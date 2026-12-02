@@ -3,8 +3,8 @@
 
 enum class category
 {
-  order,
-  cash_carry
+  order=1,
+  cash_carry=2
 };
 
 struct Product
@@ -17,7 +17,7 @@ public:
   category    cat;
 };
 
-NLOHMANN_JSON_SERIALIZE_ENUM( category, { { category::order, "order" }, { category::cash_carry, "cc" } } )
+NLOHMANN_JSON_SERIALIZE_ENUM( category, { { category::order, "order" }, { category::cash_carry, "cash_carry" } } )
 
 inline void to_json( nlohmann::json& j, const Product& p ) { j = nlohmann::json{ { "id", p.id }, { "price", p.price }, { "name", p.name }, { "category", p.cat } }; }
 

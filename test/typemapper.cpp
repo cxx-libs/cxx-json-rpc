@@ -1,6 +1,7 @@
 #include "doctest/doctest.h"
 
 #include <cxx/jsonrpc/typemapper.hpp>
+#include "types.h"
 #include <limits>
 
 using namespace jsonrpc;
@@ -84,31 +85,12 @@ TEST_CASE( "test incorrect params" )
   CHECK( notifyResult.empty() );
 }
 
-enum class category
-{
-  order,
-  cash_carry
-};
-
-struct product
-{
-  product() : id(), price(), name(), cat() {}
-  int         id;
-  double      price;
-  std::string name;
-  category    cat;
-};
-
-NLOHMANN_JSON_SERIALIZE_ENUM( category, { { category::order, "order" }, { category::cash_carry, "cc" } } )
-
-void to_json( nlohmann::json& j, const product& p ) { j = nlohmann::json{ { "id", p.id }, { "price", p.price }, { "name", p.name }, { "category", p.cat } }; }
-
-product get_product( int id )
+Product get_product( int id )
 {
   if( id == 1 )
   {
-    product p;
-    p.id    = 1;
+    Product p;
+    p.id    = "1";
     p.price = 22.50;
     p.name  = "some product";
     p.cat   = category::order;
@@ -116,8 +98,8 @@ product get_product( int id )
   }
   else if( id == 2 )
   {
-    product p;
-    p.id    = 2;
+    Product p;
+    p.id    = "2";
     p.price = 55.50;
     p.name  = "some product 2";
     p.cat   = category::cash_carry;
@@ -130,13 +112,13 @@ TEST_CASE( "test with custom struct return" )
 {
   Method         mh = GetHandle( &get_product );
   nlohmann::json j  = mh( R"([1])"_json );
-  CHECK( j["id"] == 1 );
+  CHECK( j["id"] == "1" );
   CHECK( j["name"] == "some product" );
   CHECK( j["price"] == 22.5 );
   CHECK( j["category"] == category::order );
 
   j = mh( R"([2])"_json );
-  CHECK( j["id"] == 2 );
+  CHECK( j["id"] == "2" );
   CHECK( j["name"] == "some product 2" );
   CHECK( j["price"] == 55.5 );
   CHECK( j["category"] == category::cash_carry );
@@ -144,16 +126,8 @@ TEST_CASE( "test with custom struct return" )
   REQUIRE_THROWS_WITH( mh( R"([444])"_json ), "-50000: product not found" );
 }
 
-void from_json( const nlohmann::json& j, product& p )
-{
-  j.at( "name" ).get_to( p.name );
-  j.at( "id" ).get_to( p.id );
-  j.at( "price" ).get_to( p.price );
-  j.at( "category" ).get_to( p.cat );
-}
-
-static std::vector<product> catalog;
-bool                        add_products( const std::vector<product>& products )
+static std::vector<Product> catalog;
+bool                        add_products( const std::vector<Product>& products )
 {
   std::copy( products.begin(), products.end(), std::back_inserter( catalog ) );
   return true;
@@ -173,7 +147,7 @@ TEST_CASE( "test with enum as top level parameter" )
 {
   Method mh = GetHandle( &enumToString );
 
-  nlohmann::json params = R"(["cc"])"_json;
+  nlohmann::json params = R"(["cash_carry"])"_json;
   CHECK( mh( params ) == "cash&carry" );
 }
 
@@ -181,22 +155,22 @@ TEST_CASE( "test with custom params" )
 {
   Method mh = GetHandle( &add_products );
   catalog.clear();
-  nlohmann::json params = R"([[{"id": 1, "price": 22.50, "name": "some product", "category": "order"}, {"id": 2, "price": 55.50, "name": "some product 2", "category": "cc"}]])"_json;
+  nlohmann::json params = R"([[{"id": "1", "price": 22.50, "name": "some product", "category": "order"}, {"id": "2", "price": 55.50, "name": "some product 2", "category": "cash_carry"}]])"_json;
 
   CHECK( mh( params ) == true );
   REQUIRE( catalog.size() == 2 );
 
-  CHECK( catalog[0].id == 1 );
+  CHECK( catalog[0].id == "1" );
   CHECK( catalog[0].name == "some product" );
   CHECK( catalog[0].price == 22.5 );
   CHECK( catalog[0].cat == category::order );
-  CHECK( catalog[1].id == 2 );
+  CHECK( catalog[1].id == "2" );
   CHECK( catalog[1].name == "some product 2" );
   CHECK( catalog[1].price == 55.5 );
   CHECK( catalog[1].cat == category::cash_carry );
 
-  REQUIRE_THROWS_WITH( mh( R"([[{"id": 1, "price": 22.50}]])"_json ), "[json.exception.out_of_range.403] key 'name' not found" );
-  REQUIRE_THROWS_WITH( mh( R"([{"id": 1, "price": 22.50}])"_json ), "-32602: invalid parameter: must be array, but is object for parameter 0" );
+  REQUIRE_THROWS_WITH( mh( R"([[{"id": "1", "price": 22.50}]])"_json ), "[json.exception.out_of_range.403] key 'name' not found" );
+  REQUIRE_THROWS_WITH( mh( R"([{"id": "1", "price": 22.50}])"_json ), "-32602: invalid parameter: must be array, but is object for parameter 0" );
 }
 
 unsigned long unsigned_add( unsigned int a, int b ) { return a + b; }

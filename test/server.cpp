@@ -1,5 +1,6 @@
 #include "doctest/doctest.h"
 #include "testserverconnector.hpp"
+#include "types.h"
 
 #include <cxx/jsonrpc/server.hpp>
 #include <string>
@@ -58,26 +59,6 @@ TEST_CASE_FIXTURE( Server, "malformed_requests" )
   connector.VerifyMethodError( -32600, "invalid request: params field must be an array, object or null", 1 );
 }
 
-enum class category
-{
-  ord,
-  cc
-};
-
-NLOHMANN_JSON_SERIALIZE_ENUM( category, { { category::ord, "order" }, { category::cc, "cc" } } )
-
-struct product
-{
-  product() : id(), price(), name(), cat() {}
-  int         id;
-  double      price;
-  std::string name;
-  category    cat;
-};
-
-void to_json( nlohmann::json& j, const product& p );
-void from_json( const nlohmann::json& j, product& p );
-
 class TestServer
 {
 public:
@@ -98,7 +79,7 @@ public:
       throw exception( -32602, "b must not be 0" );
   }
   void some_procedure( const std::string& param ) { param_proc = param; }
-  bool add_products( const std::vector<product>& products )
+  bool add_products( const std::vector<Product>& products )
   {
     std::copy( products.begin(), products.end(), std::back_inserter( catalog ) );
     return true;
@@ -115,7 +96,7 @@ public:
   std::string          param_proc;
   int                  param_a;
   int                  param_b;
-  std::vector<product> catalog;
+  std::vector<Product> catalog;
 };
 
 TEST_CASE_FIXTURE( Server, "invocations" )
@@ -144,19 +125,19 @@ TEST_CASE_FIXTURE( Server, "invocations" )
   connector.VerifyNotificationResult();
   CHECK( t.param_proc == "something set" );
 
-  nlohmann::json params = nlohmann::json::parse( R"({"products": [{"id": 1, "price": 23.3, "name": "some product", "category": "cc"},{"id": 2, "price": 23.4, "name": "some product 2", "category": "order"}]})" );
+  nlohmann::json params = nlohmann::json::parse( R"({"products": [{"id": "1", "price": 23.3, "name": "some product", "category": "cash_carry"},{"id":"2", "price": 23.4, "name": "some product 2", "category": "order"}]})" );
 
   connector.CallMethod( 1, "add_products", params );
   CHECK( connector.VerifyMethodResult( 1 ) == true );
   CHECK( t.catalog.size() == 2 );
-  CHECK( t.catalog[0].id == 1 );
+  CHECK( t.catalog[0].id == "1" );
   CHECK( t.catalog[0].name == "some product" );
   CHECK( t.catalog[0].price == 23.3 );
-  CHECK( t.catalog[0].cat == category::cc );
-  CHECK( t.catalog[1].id == 2 );
+  CHECK( t.catalog[0].cat == category::cash_carry );
+  CHECK( t.catalog[1].id == "2" );
   CHECK( t.catalog[1].name == "some product 2" );
   CHECK( t.catalog[1].price == 23.4 );
-  CHECK( t.catalog[1].cat == category::ord );
+  CHECK( t.catalog[1].cat == category::order );
 
   connector.CallNotification( "dirty_notification", nullptr );
   connector.VerifyNotificationResult();
@@ -168,6 +149,38 @@ TEST_CASE_FIXTURE( Server, "invocations" )
   CHECK( connector.VerifyMethodResult( 1 ) == 3 );
   connector.CallMethod( 1, "dirty_method2", { { "a", 3 }, { "b", 0 } } );
   connector.VerifyMethodError( -32603, "internal server error", 1 );
+}
+
+TEST_CASE("Category JSON deserialization")
+{
+    const auto c1 = nlohmann::json("cash_carry").get<category>();
+    const auto c2 = nlohmann::json("order").get<category>();
+
+    CHECK(c1 == category::cash_carry);
+    CHECK(c2 == category::order);
+}
+
+TEST_CASE("Category explicit conversion")
+{
+    category c = category::order;
+
+    from_json(nlohmann::json("cash_carry"), c);
+
+    CHECK(static_cast<int>(c) == 2);
+}
+
+TEST_CASE("Product JSON deserialization")
+{
+    const auto j = nlohmann::json::parse(R"({
+        "id": "1",
+        "price": 23.3,
+        "name": "some product",
+        "category": "cash_carry"
+    })");
+
+    Product p = j.get<Product>();
+
+    CHECK(static_cast<int>(p.cat) == 2);
 }
 
 TEST_CASE_FIXTURE( Server, "batch" )
