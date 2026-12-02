@@ -1,16 +1,17 @@
 #pragma once
 #include "doctest/doctest.h"
-#include <iostream>
+
 #include <cxx/jsonrpc/server.hpp>
+#include <iostream>
 
 using namespace jsonrpc;
 
 class TestServerConnector
 {
 public:
-  explicit TestServerConnector( JsonRpcServer& handler ) : handler( handler ), raw_response() {}
+  explicit TestServerConnector( JsonRpcServer& handler ) : handler( handler ) {}
 
-  void                  SendRawRequest( const std::string& request ) { this->raw_response = handler.HandleRequest( request ); }
+  void                  SendRawRequest( const std::string& request ) { raw_response = handler.HandleRequest( request ); }
   void                  SendRequest( const nlohmann::json& request ) { SendRawRequest( request.dump() ); }
   static nlohmann::json BuildMethodCall( const nlohmann::json& id, const std::string& name, const nlohmann::json& params ) { return { { "id", id }, { "method", name }, { "params", params }, { "jsonrpc", "2.0" } }; }
   void                  CallMethod( const nlohmann::json& id, const std::string& name, const nlohmann::json& params ) { SendRequest( BuildMethodCall( id, name, params ) ); }
@@ -19,7 +20,7 @@ public:
 
   nlohmann::json VerifyMethodResult( const nlohmann::json& id )
   {
-    nlohmann::json result = nlohmann::json::parse( this->raw_response );
+    nlohmann::json result = nlohmann::json::parse( raw_response.value() );
     return VerifyMethodResult( id, result );
   }
 
@@ -34,30 +35,28 @@ public:
 
   nlohmann::json VerifyBatchResponse()
   {
+    if( !raw_response.has_value() ) return nullptr;
     // Notification-only batch => no response
-    if( raw_response.empty() ) return nullptr;
+    if( raw_response.value().empty() ) return nullptr;
 
-    nlohmann::json result = nlohmann::json::parse( raw_response );
+    nlohmann::json result = nlohmann::json::parse( raw_response.value() );
 
     REQUIRE( result.is_array() );
 
     return result;
   }
 
-  void VerifyNotificationResult() { VerifyNotificationResult( this->raw_response ); }
+  void VerifyNotificationResult() { VerifyNotificationResult( raw_response ); }
 
-  static void VerifyNotificationResult( std::string& raw_response )
+  static void VerifyNotificationResult( std::optional<std::string>& raw_response )
   {
-    if(!raw_response.empty())
-    {
-      std::cout<< "Notification response: "<<raw_response<<std::endl;
-    }
-    REQUIRE( raw_response.empty() );
+    if( raw_response.has_value() ) { std::cout << "Notification response: " << raw_response.value() << std::endl; }
+    REQUIRE( !raw_response.has_value() );
   }
 
   nlohmann::json VerifyMethodError( int code, const std::string& message, const nlohmann::json& id )
   {
-    nlohmann::json error = nlohmann::json::parse( this->raw_response );
+    nlohmann::json error = nlohmann::json::parse( raw_response.value() );
     return VerifyMethodError( code, message, id, error );
   }
 
@@ -76,6 +75,6 @@ public:
   }
 
 private:
-  JsonRpcServer& handler;
-  std::string    raw_response;
+  JsonRpcServer&             handler;
+  std::optional<std::string> raw_response;
 };

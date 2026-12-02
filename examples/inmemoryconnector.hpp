@@ -7,7 +7,7 @@ class InMemoryConnector : public jsonrpc::ISyncClientConnector
 {
 public:
   explicit InMemoryConnector( jsonrpc::JsonRpcServer& server ) : server( server ) {}
-  std::string SendAndReceive( const std::string_view request ) override final { return server.HandleRequest( std::string( request ) ); }
+  std::optional<std::string> SendAndReceive( const std::string_view request ) override final { return server.HandleRequest( std::string( request ) ); }
 
 private:
   jsonrpc::JsonRpcServer& server;

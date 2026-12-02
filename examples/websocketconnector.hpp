@@ -54,8 +54,8 @@ public:
         if( msg->type == ix::WebSocketMessageType::Open ) { std::cout << "New connection" << std::endl; }
         else if( msg->type == ix::WebSocketMessageType::Message )
         {
-          const std::string ret = this->server.HandleRequest( msg->str );
-          if( !ret.empty() ) webSocket.send( ret );
+          const std::optional<std::string> ret = this->server.HandleRequest( msg->str );
+          if( ret.has_value() ) webSocket.send( ret.value() );
         }
       } );
   }

@@ -38,7 +38,7 @@ public:
   CXX_JSONRPC_API std::string SendRequest( const std::string_view request ) final
   {
     auto fut = std::async( std::launch::async, [this, request]() { return SendAndReceive( request ); } );
-    if( fut.wait_for( m_timeout ) == std::future_status::ready ) return fut.get();
+    if( fut.wait_for( m_timeout ) == std::future_status::ready ) return fut.get().value_or( "" );
     else
     {
       // Timeout occurred, return JSON-RPC error object
@@ -61,7 +61,7 @@ public:
   }
 
 protected:
-  CXX_JSONRPC_API virtual std::string SendAndReceive( const std::string_view request ) = 0;
+  CXX_JSONRPC_API virtual std::optional<std::string> SendAndReceive( const std::string_view request ) = 0;
 };
 
 class IAsyncClientConnector : public IClientConnector
