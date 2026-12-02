@@ -33,8 +33,8 @@ public:
 
   bool StartListening()
   {
-    if( httpServer.is_running() ) return false;
     this->thread = std::thread( [this]() { this->httpServer.listen( "localhost", port ); } );
+    while( !httpServer.is_running() ) {}
     return true;
   }
 
