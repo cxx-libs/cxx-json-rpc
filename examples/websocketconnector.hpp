@@ -32,6 +32,10 @@ public:
   }
   ~WebsocketClientConnector() {}
   void Send( const std::string_view request ) override final { client.send( std::string( request ) ); }
+  void wait()
+  {
+    while( client.getReadyState() != ix::ReadyState::Open ) {};
+  }
 
 private:
   ix::WebSocket client;
