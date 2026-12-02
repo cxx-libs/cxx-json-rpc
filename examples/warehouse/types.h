@@ -3,8 +3,8 @@
 
 enum class category
 {
-  order=1,
-  cash_carry=2
+  order      = 1,
+  cash_carry = 2
 };
 
 struct Product

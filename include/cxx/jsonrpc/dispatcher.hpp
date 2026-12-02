@@ -14,7 +14,7 @@ namespace jsonrpc
 class Dispatcher
 {
 public:
-  CXX_JSONRPC_API explicit Dispatcher() = default;
+  CXX_JSONRPC_API explicit Dispatcher()  = default;
   CXX_JSONRPC_API ~Dispatcher() noexcept = default;
 
   CXX_JSONRPC_API bool Add( const std::string& name, Method callback, const std::optional<std::vector<std::string>>& mapping )

@@ -172,6 +172,7 @@ public:
 
 private:
   param_t( std::string_view cppType, nlohmann::json::value_t jt ) : cpp_type( cppType ), json_type( jt ) {}
+
 public:
   CXX_JSONRPC_API const std::string_view getType() const noexcept { return cpp_type; }
   CXX_JSONRPC_API const std::string_view getJSONType() const noexcept { return type_name( json_type ); }

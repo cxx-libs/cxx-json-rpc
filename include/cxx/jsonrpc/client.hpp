@@ -72,6 +72,14 @@ public:
 
   std::size_t null_id_error_count() const noexcept { return m_nullid_errors.size(); }
 
+  std::size_t id_error_count() const noexcept { return m_errors.size(); }
+
+  std::size_t request_count() const noexcept { return m_results.size(); }
+
+  std::size_t total_count() const noexcept { return null_id_error_count() + id_error_count() + request_count(); }
+
+  const std::vector<error>& null_id_errors() const noexcept { return m_nullid_errors; }
+
   bool has_id_errors() const noexcept { return !m_errors.empty(); }
 
   bool has_null_id_errors() const noexcept { return !m_nullid_errors.empty(); }
@@ -96,12 +104,11 @@ private:
   }
   void parse_answer_batch( const nlohmann::json a )
   {
-    std::cout << a.dump() << std::endl;
-    if( !a.contains( "jsonrpc" ) || !a["jsonrpc"].is_string() || a["jsonrpc"] != "2.0" ) m_nullid_errors.emplace_back( internal_error, "The 'jsonrpc' key is either missing or its value is invalid (expected '2.0')." );
+    if( !a.contains( "jsonrpc" ) || !a["jsonrpc"].is_string() || a["jsonrpc"] != "2.0" ) m_nullid_errors.emplace_back( internal_error, "The 'jsonrpc' key is either missing or its value is invalid (expected '2.0').", a );
     else if( !a.contains( "id" ) || !( a["id"].is_null() || a["id"].is_string() || a["id"].is_number_integer() ) )
-      m_nullid_errors.emplace_back( internal_error, "The 'id' key is either missing or its type is invalid (expected 'null', 'string', 'integer')." );
+      m_nullid_errors.emplace_back( internal_error, "The 'id' key is either missing or its type is invalid (expected 'null', 'string', 'integer').", a );
     else if( a.contains( "error" ) && a.contains( "result" ) )
-      m_nullid_errors.emplace_back( internal_error, "'error' and 'result' keys cannot both be present." );
+      m_nullid_errors.emplace_back( internal_error, "'error' and 'result' keys cannot both be present.", a );
     else
     {
       std::optional<id_t> id;
@@ -115,7 +122,8 @@ private:
         else
           m_nullid_errors.emplace_back( a["error"]["code"].get<std::int64_t>(), a["error"]["message"].get<std::string>(), a["error"].contains( "data" ) ? a["error"]["data"] : nullptr );
       }
-      if( a.contains( "result" ) ) m_results.try_emplace( id.value(), a["result"] );
+      else if( a.contains( "result" ) )
+        m_results.try_emplace( id.value(), a["result"] );
       else
         m_nullid_errors.emplace_back( internal_error, "invalid server response: neither 'result' nor 'error' fields found" );
     }
