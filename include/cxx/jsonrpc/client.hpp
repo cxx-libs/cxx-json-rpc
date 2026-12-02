@@ -18,6 +18,19 @@ struct Response
   nlohmann::json result;
 };
 
+static inline std::string to_request( const std::optional<id_t>& id, const std::string& name, const nlohmann::json& params = nullptr )
+{
+  nlohmann::json j = { { "method", name }, { "jsonrpc", "2.0" } };
+  if( id.has_value() )
+  {
+    if( std::get_if<std::int64_t>( &id.value() ) != nullptr ) j["id"] = std::get<std::int64_t>( id.value() );
+    else
+      j["id"] = std::get<std::string>( id.value() );
+  }
+  if( !params.is_null() && ( params.is_array() || params.is_object() ) ) j["params"] = params;
+  return j.dump();
+}
+
 class JsonRpcClient
 {
 public:
@@ -57,14 +70,9 @@ protected:
 private:
   Response call_method( const id_t& id, const std::string& name, const nlohmann::json& params = nullptr ) const
   {
-    nlohmann::json j = { { "method", name }, { "jsonrpc", "2.0" } };
-    if( std::get_if<std::int64_t>( &id ) != nullptr ) j["id"] = std::get<std::int64_t>( id );
-    else
-      j["id"] = std::get<std::string>( id );
-    if( !params.is_null() && ( params.is_array() || params.is_object() ) ) j["params"] = params;
     try
     {
-      nlohmann::json response = nlohmann::json::parse( connector.SendRequest( j.dump() ) );
+      nlohmann::json response = nlohmann::json::parse( connector.SendRequest( to_request( id, name, params ) ) );
       if( !response.contains( "jsonrpc" ) || !response["jsonrpc"].is_string() || response["jsonrpc"] != "2.0" ) throw exception( internal_error, "The 'jsonrpc' key is either missing or its value is invalid (expected '2.0')." );
       if( !response.contains( "id" ) || !( response["id"].is_null() || response["id"].is_string() || response["id"].is_number_integer() ) )
         throw exception( internal_error, "The 'id' key is either missing or its type is invalid (expected 'null', 'string', 'integer')." );
@@ -88,12 +96,7 @@ private:
     }
   }
 
-  void call_notification( const std::string& name, const nlohmann::json& params = nullptr )
-  {
-    nlohmann::json j = { { "method", name }, { "jsonrpc", "2.0" } };
-    if( !params.is_null() && ( params.is_array() || params.is_object() ) ) j["params"] = params;
-    connector.SendRequest( j.dump() );
-  }
+  void call_notification( const std::string& name, const nlohmann::json& params = nullptr ) { connector.SendRequest( to_request( std::nullopt, name, params ) ); }
 };
 
 }  // namespace jsonrpc
