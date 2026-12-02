@@ -257,7 +257,7 @@ private:
 
   exception process_type_error( const exception& e ) const
   {
-    if( e.code() == invalid_params && !e.data().empty() ) { return exception( e.code(), e.message() + " for parameter " + ( m_isNamed ? '\'' + m_params[std::stoi( e.data() )].getName() + '\'' : e.data() ) ); }
+    if( e.code() == invalid_params && !e.data().empty() ) { return exception( e.code(), std::string( e.message() ) + " for parameter " + ( m_isNamed ? '\'' + m_params[std::stoi( e.data().data() )].getName() + '\'' : std::string( e.data() ) ) ); }
     return e;
   }
 
