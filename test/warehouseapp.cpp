@@ -5,8 +5,8 @@
 TEST_CASE_FIXTURE( IntegrationTest, "warehouse_test" )
 {
   WarehouseServer app;
-  rpcServer.Add( "GetProduct", GetHandle( &WarehouseServer::GetProduct, app ) );
-  rpcServer.Add( "AddProduct", GetHandle( &WarehouseServer::AddProduct, app ) );
+  rpcServer.Add( "GetProduct", jsonrpc::GetHandle( &WarehouseServer::GetProduct, app ) );
+  rpcServer.Add( "AddProduct", jsonrpc::GetHandle( &WarehouseServer::AddProduct, app ) );
 
   Product p;
   p.id    = "0xff";

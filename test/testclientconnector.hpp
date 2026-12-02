@@ -7,8 +7,6 @@
 #include <nlohmann/json.hpp>
 #include <string>
 
-using namespace jsonrpc;
-
 class TestClientConnector : public jsonrpc::ISyncClientConnector
 {
 public:
@@ -32,7 +30,7 @@ public:
     raw_response            = response.dump();
   }
 
-  void SetError( const exception& e )
+  void SetError( const jsonrpc::exception& e )
   {
     nlohmann::json response = { { "jsonrpc", "2.0" }, { "id", "1" } };
     if( !e.data().empty() ) { response["error"] = { { "code", e.code() }, { "message", e.message() }, { "data", e.data() } }; }

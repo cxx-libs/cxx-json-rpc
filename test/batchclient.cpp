@@ -3,15 +3,13 @@
 
 #include <cxx/jsonrpc/client.hpp>
 
-using namespace jsonrpc;
-
 TEST_CASE( "batchresponse" )
 {
-  BatchResponse br( { { { "jsonrpc", "2.0" }, { "id", "1" }, { "result", "someresultstring" } },
-                      { { "jsonrpc", "2.0" }, { "id", "2" }, { "result", 33 } },
-                      { { "jsonrpc", "2.0" }, { "id", "3" }, { "error", { { "code", -111 }, { "message", "the error message" } } } },
-                      { { "jsonrpc", "2.0" }, { "id", nullptr }, { "error", { { "code", -112 }, { "message", "the error message" } } } },
-                      3 } );
+  jsonrpc::BatchResponse br( { { { "jsonrpc", "2.0" }, { "id", "1" }, { "result", "someresultstring" } },
+                               { { "jsonrpc", "2.0" }, { "id", "2" }, { "result", 33 } },
+                               { { "jsonrpc", "2.0" }, { "id", "3" }, { "error", { { "code", -111 }, { "message", "the error message" } } } },
+                               { { "jsonrpc", "2.0" }, { "id", nullptr }, { "error", { { "code", -112 }, { "message", "the error message" } } } },
+                               3 } );
 
   CHECK( br.HasErrors() );
   CHECK( br.Get<std::string>( "1" ) == "someresultstring" );
@@ -30,15 +28,15 @@ TEST_CASE( "batchresponse" )
 
 TEST_CASE( "batchrequest" )
 {
-  BatchRequest        br;
-  TestClientConnector c;
-  nlohmann::json      request = br.AddMethodCall( 1, "some_method1", { "value1" } )
-                                  .AddMethodCall( "1", "some_method1", { "value1" } )
-                                  .AddNamedMethodCall( 2, "some_method2", { { "param1", "value1" } } )
-                                  .AddNamedMethodCall( "2", "some_method2", { { "param1", "value1" } } )
-                                  .AddNotificationCall( "some_notification1", { "value2" } )
-                                  .AddNamedNotificationCall( "some_notification2", { { "param2", "value2" } } )
-                                  .Build();
+  jsonrpc::BatchRequest br;
+  TestClientConnector   c;
+  nlohmann::json        request = br.AddMethodCall( 1, "some_method1", { "value1" } )
+                                    .AddMethodCall( "1", "some_method1", { "value1" } )
+                                    .AddNamedMethodCall( 2, "some_method2", { { "param1", "value1" } } )
+                                    .AddNamedMethodCall( "2", "some_method2", { { "param1", "value1" } } )
+                                    .AddNotificationCall( "some_notification1", { "value2" } )
+                                    .AddNamedNotificationCall( "some_notification2", { { "param2", "value2" } } )
+                                    .Build();
 
   CHECK( request.is_array() );
   CHECK( request.size() == 6 );
@@ -58,14 +56,14 @@ TEST_CASE( "batchrequest" )
 
 TEST_CASE( "batchclient" )
 {
-  TestClientConnector c;
-  JsonRpcClient       client( c );
+  TestClientConnector    c;
+  jsonrpc::JsonRpcClient client( c );
   c.SetBatchResult( { TestClientConnector::BuildResult( "result1", 1 ), TestClientConnector::BuildResult( 33, 2 ) } );
 
-  BatchRequest r;
+  jsonrpc::BatchRequest r;
   r.AddMethodCall( 1, "some_method", { "value1" } );
   r.AddMethodCall( 2, "some_method", { "value2" } );
-  BatchResponse response = client.BatchCall( r );
+  jsonrpc::BatchResponse response = client.BatchCall( r );
   CHECK( response.Get<std::string>( 1 ) == "result1" );
   CHECK( response.Get<int>( 2 ) == 33 );
 

@@ -3,12 +3,10 @@
 
 #include <cxx/jsonrpc/client.hpp>
 
-using namespace jsonrpc;
-
 struct F
 {
-  TestClientConnector c;
-  JsonRpcClient       client;
+  TestClientConnector    c;
+  jsonrpc::JsonRpcClient client;
   F() : c(), client( c ) {}
 };
 

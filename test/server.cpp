@@ -4,7 +4,6 @@
 
 #include <cxx/jsonrpc/server.hpp>
 #include <string>
-using namespace jsonrpc;
 
 struct Server
 {
@@ -151,36 +150,36 @@ TEST_CASE_FIXTURE( Server, "invocations" )
   connector.VerifyMethodError( -32603, "internal server error", 1 );
 }
 
-TEST_CASE("Category JSON deserialization")
+TEST_CASE( "Category JSON deserialization" )
 {
-    const auto c1 = nlohmann::json("cash_carry").get<category>();
-    const auto c2 = nlohmann::json("order").get<category>();
+  const auto c1 = nlohmann::json( "cash_carry" ).get<category>();
+  const auto c2 = nlohmann::json( "order" ).get<category>();
 
-    CHECK(c1 == category::cash_carry);
-    CHECK(c2 == category::order);
+  CHECK( c1 == category::cash_carry );
+  CHECK( c2 == category::order );
 }
 
-TEST_CASE("Category explicit conversion")
+TEST_CASE( "Category explicit conversion" )
 {
-    category c = category::order;
+  category c = category::order;
 
-    from_json(nlohmann::json("cash_carry"), c);
+  from_json( nlohmann::json( "cash_carry" ), c );
 
-    CHECK(static_cast<int>(c) == 2);
+  CHECK( static_cast<int>( c ) == 2 );
 }
 
-TEST_CASE("Product JSON deserialization")
+TEST_CASE( "Product JSON deserialization" )
 {
-    const auto j = nlohmann::json::parse(R"({
+  const auto j = nlohmann::json::parse( R"({
         "id": "1",
         "price": 23.3,
         "name": "some product",
         "category": "cash_carry"
-    })");
+    })" );
 
-    Product p = j.get<Product>();
+  Product p = j.get<Product>();
 
-    CHECK(static_cast<int>(p.cat) == 2);
+  CHECK( static_cast<int>( p.cat ) == 2 );
 }
 
 TEST_CASE_FIXTURE( Server, "batch" )

@@ -2,8 +2,6 @@
 
 #include <cxx/jsonrpc/exception.hpp>
 
-using namespace jsonrpc;
-
 bool WarehouseServer::AddProduct( const Product& p )
 {
   if( products.find( p.id ) != products.end() ) return false;
@@ -13,7 +11,7 @@ bool WarehouseServer::AddProduct( const Product& p )
 
 const Product& WarehouseServer::GetProduct( const std::string& id ) const
 {
-  if( products.find( id ) == products.end() ) throw exception( -33000, "No product listed for id: " + id );
+  if( products.find( id ) == products.end() ) throw jsonrpc::exception( -33000, "No product listed for id: " + id );
   return products.at( id );
 }
 std::vector<Product> WarehouseServer::AllProducts()
