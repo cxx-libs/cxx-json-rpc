@@ -5,6 +5,7 @@
 #include "cxx/jsonrpc/exception.hpp"
 #include "cxx/jsonrpc/export.hpp"
 #include "cxx/jsonrpc/iclientconnector.hpp"
+#include "cxx/jsonrpc/json.hpp"
 
 #include <cstdint>
 #include <iostream>
@@ -23,7 +24,6 @@ public:
     batch
   };
   Response() = delete;
-  //Response(const id_t& id, const nlohmann::json& json) : id(id), result(json) {}
   Response( const std::string_view answer, const type t )
   {
     try
@@ -138,19 +138,6 @@ public:
   nlohmann::json result;
 };
 
-static inline std::string to_request( const std::optional<id_t>& id, const std::string_view name, const nlohmann::json& params = nullptr )
-{
-  nlohmann::json j = { { "method", name }, { "jsonrpc", "2.0" } };
-  if( id.has_value() )
-  {
-    if( std::get_if<std::int64_t>( &id.value() ) != nullptr ) j["id"] = std::get<std::int64_t>( id.value() );
-    else
-      j["id"] = std::get<std::string>( id.value() );
-  }
-  if( !params.is_null() && ( params.is_array() || params.is_object() ) ) j["params"] = params;
-  return j.dump();
-}
-
 class JsonRpcClient
 {
 public:
@@ -170,7 +157,7 @@ public:
   CXX_JSONRPC_API void CallNotificationNamed( const std::string_view name ) { call_notification( name ); }
   CXX_JSONRPC_API void CallNotificationNamed( const std::string_view name, const named_parameter& params ) { call_notification( name, params ); }
 
-  CXX_JSONRPC_API Response BatchCall( const BatchRequest& request ) { return Response( connector.SendRequest( request.Build().dump() ), Response::type::batch ); }
+  CXX_JSONRPC_API Response BatchCall( const BatchRequest& request ) { return Response( connector.SendRequest( request() ), Response::type::batch ); }
 
 protected:
   IClientConnector& connector;

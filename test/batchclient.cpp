@@ -47,13 +47,12 @@ TEST_CASE( "batchrequest" )
 {
   jsonrpc::BatchRequest br;
   TestClientConnector   c;
-  nlohmann::json        request = br.AddMethodCall( 1, "some_method1", { "value1" } )
-                                    .AddMethodCall( "1", "some_method1", { "value1" } )
-                                    .AddNamedMethodCall( 2, "some_method2", { { "param1", "value1" } } )
-                                    .AddNamedMethodCall( "2", "some_method2", { { "param1", "value1" } } )
-                                    .AddNotificationCall( "some_notification1", { "value2" } )
-                                    .AddNamedNotificationCall( "some_notification2", { { "param2", "value2" } } )
-                                    .Build();
+  nlohmann::json        request = nlohmann::json::parse( br.AddMethodCall( 1, "some_method1", { "value1" } )
+                                                           .AddMethodCall( "1", "some_method1", { "value1" } )
+                                                           .AddNamedMethodCall( 2, "some_method2", { { "param1", "value1" } } )
+                                                           .AddNamedMethodCall( "2", "some_method2", { { "param1", "value1" } } )
+                                                           .AddNotificationCall( "some_notification1", { "value2" } )
+                                                           .AddNamedNotificationCall( "some_notification2", { { "param2", "value2" } } )() );
 
   CHECK( request.is_array() );
   CHECK( request.size() == 6 );
