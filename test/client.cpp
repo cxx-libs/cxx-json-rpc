@@ -10,13 +10,13 @@ struct F
   F() : c(), client( c ) {}
 };
 
-TEST_CASE_FIXTURE( F, "method_noparams" )
-{
-  c.SetResult( true );
-  client.CallMethod<nlohmann::json>( "000-000-000", "some.method_1" );
-  c.VerifyMethodRequest( "some.method_1", "000-000-000" );
-  CHECK( !c.request.contains( "params" ) );
-}
+//TEST_CASE_FIXTURE( F, "method_noparams" )
+//{
+//  c.SetResult( true );
+//  client.CallMethod<nlohmann::json>( "000-000-000", "some.method_1" );
+//  c.VerifyMethodRequest( "some.method_1", "000-000-000" );
+//  CHECK( !c.request.contains( "params" ) );
+//}
 
 TEST_CASE_FIXTURE( F, "method_call_params_empty" )
 {

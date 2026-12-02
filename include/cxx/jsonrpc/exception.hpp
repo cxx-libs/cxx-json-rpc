@@ -11,8 +11,11 @@ namespace jsonrpc
 class exception : public std::exception
 {
 public:
-  CXX_JSONRPC_API exception( const int code, const std::string& message ) noexcept : m_code( code ), m_message( message ), m_err( std::to_string( code ) + ": " + message ) {}
-  CXX_JSONRPC_API exception( const int code, const std::string& message, const std::string& data ) noexcept : m_code( code ), m_message( message ), m_data( data ), m_err( std::to_string( code ) + ": " + message + ", data: " + data ) {}
+  CXX_JSONRPC_API exception( const int code, const std::string_view message ) noexcept : m_code( code ), m_message( message ), m_err( std::to_string( code ) + ": " + message.data() ) {}
+  CXX_JSONRPC_API exception( const int code, const std::string_view message, const std::string_view data ) noexcept :
+    m_code( code ), m_message( message ), m_data( data ), m_err( std::to_string( code ) + ": " + message.data() + ( !data.empty() ? std::string( ", data: " ) + data.data() : "" ) )
+  {
+  }
 
   CXX_JSONRPC_API error_type type() const
   {
