@@ -25,12 +25,17 @@ public:
   CXX_JSONRPC_API explicit JsonRpcClient() = delete;
   CXX_JSONRPC_API virtual ~JsonRpcClient() = default;
 
-  template<typename T = nlohmann::json> T CallMethod( const id_t& id, const std::string& name ) { return call_method( id, name, nlohmann::json::object() ).result.get<T>(); }
+  template<typename T = nlohmann::json> T CallMethod( const id_t& id, const std::string& name ) { return call_method( id, name ).result.get<T>(); }
   template<typename T = nlohmann::json> T CallMethod( const id_t& id, const std::string& name, const positional_parameter& params ) { return call_method( id, name, params ).result.get<T>(); }
-  template<typename T = nlohmann::json> T CallMethodNamed( const id_t& id, const std::string& name, const named_parameter& params = {} ) { return call_method( id, name, params ).result.get<T>(); }
 
-  CXX_JSONRPC_API void CallNotification( const std::string& name, const positional_parameter& params = {} ) { call_notification( name, params ); }
-  CXX_JSONRPC_API void CallNotificationNamed( const std::string& name, const named_parameter& params = {} ) { call_notification( name, params ); }
+  template<typename T = nlohmann::json> T CallMethodNamed( const id_t& id, const std::string& name ) { return call_method( id, name ).result.get<T>(); }
+  template<typename T = nlohmann::json> T CallMethodNamed( const id_t& id, const std::string& name, const named_parameter& params ) { return call_method( id, name, params ).result.get<T>(); }
+
+  CXX_JSONRPC_API void CallNotification( const std::string& name ) { call_notification( name ); }
+  CXX_JSONRPC_API void CallNotification( const std::string& name, const positional_parameter& params ) { call_notification( name, params ); }
+
+  CXX_JSONRPC_API void CallNotificationNamed( const std::string& name ) { call_notification( name ); }
+  CXX_JSONRPC_API void CallNotificationNamed( const std::string& name, const named_parameter& params ) { call_notification( name, params ); }
 
   CXX_JSONRPC_API BatchResponse BatchCall( const BatchRequest& request )
   {
@@ -50,15 +55,13 @@ protected:
   IClientConnector& connector;
 
 private:
-  Response call_method( const id_t& id, const std::string& name, const nlohmann::json& params ) const
+  Response call_method( const id_t& id, const std::string& name, const nlohmann::json& params = nullptr ) const
   {
     nlohmann::json j = { { "method", name }, { "jsonrpc", "2.0" } };
     if( std::get_if<std::int64_t>( &id ) != nullptr ) j["id"] = std::get<std::int64_t>( id );
     else
       j["id"] = std::get<std::string>( id );
-    if( !params.empty() && !params.is_null() ) j["params"] = params;
-    else if( params.is_array() )
-      j["params"] = params;
+    if( !params.is_null() && ( params.is_array() || params.is_object() ) ) j["params"] = params;
     try
     {
       nlohmann::json response = nlohmann::json::parse( connector.SendRequest( j.dump() ) );
@@ -85,12 +88,10 @@ private:
     }
   }
 
-  void call_notification( const std::string& name, const nlohmann::json& params )
+  void call_notification( const std::string& name, const nlohmann::json& params = nullptr )
   {
     nlohmann::json j = { { "method", name }, { "jsonrpc", "2.0" } };
-    if( !params.empty() && !params.is_null() ) j["params"] = params;
-    else if( params.is_array() )
-      j["params"] = params;
+    if( !params.is_null() && ( params.is_array() || params.is_object() ) ) j["params"] = params;
     connector.SendRequest( j.dump() );
   }
 };
