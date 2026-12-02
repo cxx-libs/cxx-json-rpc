@@ -61,18 +61,16 @@ TEST_CASE_FIXTURE( Server, "malformed_requests" )
 class TestServer
 {
 public:
-  TestServer() : param_proc(), param_a(), param_b(), catalog() {}
-
   unsigned int add_function( unsigned int a, unsigned int b )
   {
-    this->param_a = a;
-    this->param_b = b;
+    param_a = a;
+    param_b = b;
     return a + b;
   }
   unsigned int div_function( unsigned int a, unsigned int b )
   {
-    this->param_a = a;
-    this->param_b = b;
+    param_a = a;
+    param_b = b;
     if( b != 0 ) return a / b;
     else
       throw exception( -32602, "b must not be 0" );
@@ -93,8 +91,8 @@ public:
   int dirty_method2( int a, int b ) { throw( a + b ); }
 
   std::string          param_proc;
-  int                  param_a;
-  int                  param_b;
+  int                  param_a{ 0 };
+  int                  param_b{ 0 };
   std::vector<Product> catalog;
 };
 

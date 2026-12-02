@@ -16,7 +16,7 @@ public:
 
   std::optional<std::string> SendAndReceive( const std::string_view r ) override
   {
-    this->request = nlohmann::json::parse( r );
+    request = nlohmann::json::parse( r );
     return raw_response;
   }
 

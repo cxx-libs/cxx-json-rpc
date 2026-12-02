@@ -25,7 +25,7 @@ public:
     client.setOnMessageCallback(
       [this]( const ix::WebSocketMessagePtr& msg )
       {
-        if( msg->type == ix::WebSocketMessageType::Message ) { this->Receive( msg->str ); }
+        if( msg->type == ix::WebSocketMessageType::Message ) { Receive( msg->str ); }
         else if( msg->type == ix::WebSocketMessageType::Open ) { std::cout << "Connection established" << std::endl; }
         else if( msg->type == ix::WebSocketMessageType::Error ) { std::cout << "Connection error: " << msg->errorInfo.reason << std::endl; }
       } );
@@ -48,13 +48,13 @@ public:
   {
     ix::initNetSystem();
     m_server.setOnClientMessageCallback(
-      [this]( std::shared_ptr<ix::ConnectionState> connectionState, ix::WebSocket& webSocket, const ix::WebSocketMessagePtr& msg )
+      [&server]( std::shared_ptr<ix::ConnectionState> connectionState, ix::WebSocket& webSocket, const ix::WebSocketMessagePtr& msg )
       {
         (void)connectionState;
         if( msg->type == ix::WebSocketMessageType::Open ) { std::cout << "New connection" << std::endl; }
         else if( msg->type == ix::WebSocketMessageType::Message )
         {
-          const std::optional<std::string> ret = this->server.HandleRequest( msg->str );
+          const std::optional<std::string> ret = server.HandleRequest( msg->str );
           if( ret.has_value() ) webSocket.send( ret.value() );
         }
       } );
