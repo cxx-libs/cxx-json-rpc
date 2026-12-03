@@ -3,9 +3,9 @@
 #include "cxx/jsonrpc/exception.hpp"
 #include "cxx/jsonrpc/export.hpp"
 #include "error_code.hpp"
-#include "nlohmann/json.hpp"
 
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <deque>
 #include <functional>
@@ -18,7 +18,6 @@
 #include <string_view>
 #include <tuple>
 #include <type_traits>
-#include <typeinfo>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -27,8 +26,39 @@
 
 namespace jsonrpc
 {
+// ---------------------------------------------------------------- kinds
+enum class value_kind
+{
+  null,
+  object,
+  array,
+  string,
+  boolean,
+  integer,
+  unsigned_integer,
+  floating,
+  discarded,
+  unknown
+};
 
-template<typename T> [[nodiscard]] constexpr auto cpp_type_name() noexcept
+constexpr std::string_view type_name( value_kind k ) noexcept
+{
+  switch( k )
+  {
+    case value_kind::null: return "null";
+    case value_kind::object: return "object";
+    case value_kind::array: return "array";
+    case value_kind::string: return "string";
+    case value_kind::boolean: return "boolean";
+    case value_kind::integer: return "integer";
+    case value_kind::unsigned_integer: return "unsigned integer";
+    case value_kind::floating: return "float";
+    case value_kind::discarded: return "discarded";
+    default: return "unknown";
+  }
+}
+
+template<typename T> [[nodiscard]] constexpr std::string_view cpp_type_name() noexcept
 {
 #if defined( __clang__ )
   constexpr std::string_view name{ __PRETTY_FUNCTION__ };
@@ -48,164 +78,176 @@ template<typename T> [[nodiscard]] constexpr auto cpp_type_name() noexcept
   return name.substr( beg + prefix.size(), end - ( beg + prefix.size() ) );
 }
 
-// -------------------- Type name mapping --------------------
-[[nodiscard]] CXX_JSONRPC_API constexpr std::string_view type_name( const nlohmann::json::value_t& t ) noexcept
+// ---------------------------------------------------------------- type mapping
+template<typename T, typename = void> struct type_mapper
 {
-  switch( t )
-  {
-    case nlohmann::json::value_t::null: return "null";
-    case nlohmann::json::value_t::object: return "object";
-    case nlohmann::json::value_t::array: return "array";
-    case nlohmann::json::value_t::string: return "string";
-    case nlohmann::json::value_t::boolean: return "boolean";
-    case nlohmann::json::value_t::number_integer: return "integer";
-    case nlohmann::json::value_t::number_unsigned: return "unsigned integer";
-    case nlohmann::json::value_t::number_float: return "float";
-    case nlohmann::json::value_t::discarded: return "discarded";
-    default: return "unknown";
-  }
-}
-
-// ================== Compile-time type mapping ==================
-template<typename T, typename Enable = void> struct type_mapper
-{
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::object;
+  static constexpr value_kind value = value_kind::object;
 };
-// -------------------- Basic types --------------------
 template<> struct type_mapper<void>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::null;
+  static constexpr value_kind value = value_kind::null;
 };
 template<> struct type_mapper<bool>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::boolean;
+  static constexpr value_kind value = value_kind::boolean;
 };
 template<> struct type_mapper<char>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::string;
-};
-template<> struct type_mapper<signed char>
-{
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::number_integer;
-};
-template<> struct type_mapper<unsigned char>
-{
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::number_unsigned;
+  static constexpr value_kind value = value_kind::string;
 };
 template<> struct type_mapper<std::string>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::string;
+  static constexpr value_kind value = value_kind::string;
 };
-// -------------------- Numeric types --------------------
-template<typename T> struct type_mapper<T, typename std::enable_if_t<std::is_floating_point<T>::value>>
+template<typename T> struct type_mapper<T, std::enable_if_t<std::is_floating_point_v<T>>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::number_float;
+  static constexpr value_kind value = value_kind::floating;
 };
-template<typename T> struct type_mapper<T, typename std::enable_if_t<std::is_integral<T>::value && std::is_signed<T>::value>>
+template<typename T> struct type_mapper<T, std::enable_if_t<std::is_integral_v<T> && std::is_signed_v<T> && !std::is_same_v<T, char>>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::number_integer;
+  static constexpr value_kind value = value_kind::integer;
 };
-template<typename T> struct type_mapper<T, typename std::enable_if_t<std::is_integral<T>::value && std::is_unsigned<T>::value>>
+template<typename T> struct type_mapper<T, std::enable_if_t<std::is_integral_v<T> && std::is_unsigned_v<T> && !std::is_same_v<T, bool>>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::number_unsigned;
+  static constexpr value_kind value = value_kind::unsigned_integer;
 };
-// -------------------- Enum types --------------------
-template<typename T> struct type_mapper<T, typename std::enable_if_t<std::is_enum<T>::value>>
+template<typename T> struct type_mapper<T, std::enable_if_t<std::is_enum_v<T>>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::string;
+  static constexpr value_kind value = value_kind::string;
 };
-// -------------------- Optional --------------------
-template<typename T> struct type_mapper<std::optional<T>>
+template<typename T> struct type_mapper<std::optional<T>> : type_mapper<T>
 {
-  static constexpr nlohmann::json::value_t value = type_mapper<T>::value;
 };
-// -------------------- Variant --------------------
 template<typename... Ts> struct type_mapper<std::variant<Ts...>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::object;
+  static constexpr value_kind value = value_kind::object;
 };
-// -------------------- Pair / Tuple --------------------
-template<typename T1, typename T2> struct type_mapper<std::pair<T1, T2>>
+template<typename A, typename B> struct type_mapper<std::pair<A, B>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::array;
+  static constexpr value_kind value = value_kind::array;
 };
 template<typename... Ts> struct type_mapper<std::tuple<Ts...>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::array;
+  static constexpr value_kind value = value_kind::array;
 };
-// -------------------- Sequence containers --------------------
 template<typename T> struct type_mapper<std::vector<T>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::array;
+  static constexpr value_kind value = value_kind::array;
 };
 template<typename T, std::size_t N> struct type_mapper<std::array<T, N>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::array;
+  static constexpr value_kind value = value_kind::array;
 };
 template<typename T> struct type_mapper<std::deque<T>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::array;
+  static constexpr value_kind value = value_kind::array;
 };
 template<typename T> struct type_mapper<std::set<T>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::array;
+  static constexpr value_kind value = value_kind::array;
 };
 template<typename T> struct type_mapper<std::unordered_set<T>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::array;
+  static constexpr value_kind value = value_kind::array;
 };
-// -------------------- Map containers --------------------
 template<typename K, typename V> struct type_mapper<std::map<K, V>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::object;
+  static constexpr value_kind value = value_kind::object;
 };
 template<typename K, typename V> struct type_mapper<std::unordered_map<K, V>>
 {
-  static constexpr nlohmann::json::value_t value = nlohmann::json::value_t::object;
+  static constexpr value_kind value = value_kind::object;
 };
 
+// ---------------------------------------------------------------- param_t
 class param_t
 {
 public:
-  CXX_JSONRPC_API                     param_t() = default;
-  template<typename T> static param_t from_type() { return param_t( cpp_type_name<T>(), type_mapper<std::decay_t<T>>::value ); }
+  param_t() = default;
+  template<typename T> static param_t from_type() noexcept { return param_t( cpp_type_name<T>(), type_mapper<std::decay_t<T>>::value ); }
+
+  std::string_view   getType() const noexcept { return m_cpp_type; }
+  std::string_view   getJSONType() const noexcept { return type_name( m_kind ); }
+  const std::string& getName() const noexcept { return m_name; }
+  void               setName( std::string name ) { m_name = std::move( name ); }
 
 private:
-  param_t( std::string_view cppType, nlohmann::json::value_t jt ) : cpp_type( cppType ), json_type( jt ) {}
-
-public:
-  CXX_JSONRPC_API const std::string_view getType() const noexcept { return cpp_type; }
-  CXX_JSONRPC_API const std::string_view getJSONType() const noexcept { return type_name( json_type ); }
-  CXX_JSONRPC_API std::string getName() const noexcept { return m_name; }
-  CXX_JSONRPC_API void        setName( const std::string& name ) { m_name = name; }
-
-private:
-  std::string                   m_name;
-  const std::string_view        cpp_type;
-  const nlohmann::json::value_t json_type;
+  param_t( const std::string_view t, const value_kind k ) : m_cpp_type( t ), m_kind( k ) {}
+  std::string      m_name;
+  std::string_view m_cpp_type;
+  value_kind       m_kind{ value_kind::unknown };
 };
 
+// ---------------------------------------------------------------- opaque request / result
+// Implemented by the bridge (json_bridge.hpp). The header never sees the concrete type.
+class arguments
+{
+public:
+  virtual ~arguments() = default;
+
+  virtual bool                       is_array() const noexcept                                    = 0;
+  virtual bool                       is_object() const noexcept                                   = 0;
+  virtual std::size_t                size() const noexcept                                        = 0;
+  virtual bool                       contains( std::string_view name ) const                      = 0;
+  virtual value_kind                 kind( std::size_t i ) const                                  = 0;
+  virtual long long                  as_int64( std::size_t i ) const                              = 0;
+  virtual unsigned long long         as_uint64( std::size_t i ) const                             = 0;
+  virtual double                     as_double( std::size_t i ) const                             = 0;
+  // Build a positional argument list from named parameters, in declaration order.
+  virtual std::unique_ptr<arguments> to_positional( const std::vector<std::string>& names ) const = 0;
+};
+
+struct result_base
+{
+  virtual ~result_base() = default;
+};
+using result = std::unique_ptr<result_base>;
+
+// Declared here, defined in json_bridge.hpp. Any TU that instantiates a GetHandle
+// must include json_bridge.hpp, otherwise you get an undefined-reference at link time.
+template<typename T> T      from_arguments( const arguments& a, std::size_t index );
+template<typename T> result make_result( T&& value );
+
+// ---------------------------------------------------------------- Procedure
 template<typename ReturnType> class Procedure
 {
 public:
-  CXX_JSONRPC_API            Procedure( const Procedure& ) noexcept = delete;
-  CXX_JSONRPC_API Procedure& operator=( const Procedure& ) noexcept = delete;
-  CXX_JSONRPC_API            Procedure( Procedure&& ) noexcept      = default;
-  CXX_JSONRPC_API Procedure& operator=( Procedure&& ) noexcept      = default;
+  using callable_t = std::function<ReturnType( const arguments& )>;
 
-  // Constructor takes a callable and parameter descriptions
-  CXX_JSONRPC_API Procedure( const std::function<ReturnType( const nlohmann::json& )> f, std::vector<param_t> params, const std::optional<std::string_view> description ) :
-    m_callable( std::move( f ) ), m_params( std::move( params ) ), m_description( description ? description.value() : std::string() )
-  {
-  }
+  Procedure( const Procedure& )                = delete;
+  Procedure& operator=( const Procedure& )     = delete;
+  Procedure( Procedure&& ) noexcept            = default;
+  Procedure& operator=( Procedure&& ) noexcept = default;
 
-  // Invoke function
-  CXX_JSONRPC_API ReturnType operator()( const nlohmann::json& request ) const
+  Procedure( callable_t f, std::vector<param_t> params, std::optional<std::string_view> description = std::nullopt ) : m_callable( std::move( f ) ), m_params( std::move( params ) ), m_description( description.value_or( std::string_view{} ) ) {}
+
+  ReturnType operator()( const arguments& request ) const
   {
     try
     {
-      nlohmann::json args = normalize_parameter( request );
-      return m_callable( args );  // works for both void and nlohmann::json
+      std::unique_ptr<arguments> owned;
+      const arguments*           args = &request;
+
+      if( request.is_array() ) { testParameters( request.size() ); }
+      else if( request.is_object() )
+      {
+        if( !m_isNamed ) throw exception( invalid_params, "invalid parameter: procedure doesn't support named parameter" );
+
+        std::vector<std::string> names;
+        names.reserve( m_params.size() );
+        for( const auto& p: m_params )
+        {
+          if( !request.contains( p.getName() ) ) throw exception( invalid_params, "invalid parameter: missing named parameter \"" + p.getName() + "\"" );
+          names.push_back( p.getName() );
+        }
+        testParameters( request.size() );
+        owned = request.to_positional( names );
+        args  = owned.get();
+      }
+      else
+        throw exception( invalid_request, "invalid request: the 'params' field must be either an array or an object" );
+
+      return m_callable( *args );
     }
     catch( const exception& e )
     {
@@ -213,198 +255,119 @@ public:
     }
   }
 
-  // Parameter helpers
-  CXX_JSONRPC_API void setParameterNames( const std::vector<std::string>& names )
+  void setParameterNames( const std::vector<std::string>& names )
   {
     if( arity() != names.size() ) throw exception( server_error, "Callback arity (" + std::to_string( arity() ) + ") does not match mapping size (" + std::to_string( names.size() ) + ')' );
-    if( !names.empty() ) m_isNamed = true;
-
+    m_isNamed = !names.empty();
     for( std::size_t i = 0; i < names.size(); ++i ) m_params[i].setName( names[i] );
   }
 
-  CXX_JSONRPC_API std::size_t arity() const noexcept { return m_params.size(); }
-  CXX_JSONRPC_API std::vector<param_t> getParameters() const noexcept { return m_params; }
-  CXX_JSONRPC_API std::string_view getDescription() const noexcept { return m_description; }
+  std::size_t                 arity() const noexcept { return m_params.size(); }
+  const std::vector<param_t>& getParameters() const noexcept { return m_params; }
+  std::string_view            getDescription() const noexcept { return m_description; }
 
 private:
-  nlohmann::json normalize_parameter( const nlohmann::json& params ) const
+  void testParameters( std::size_t n ) const
   {
-    if( params.is_array() )
-    {
-      testParameters( params.size() );
-      return params;
-    }
-    else if( params.is_object() )
-    {
-      if( !m_isNamed ) throw exception( invalid_params, "invalid parameter: procedure doesn't support named parameter" );
-
-      nlohmann::json result;
-      for( const auto& param: m_params )
-      {
-        if( params.find( param.getName() ) == params.end() ) throw exception( invalid_params, "invalid parameter: missing named parameter \"" + param.getName() + "\"" );  // FIXME crash using '
-        result.push_back( params[param.getName()] );
-      }
-      testParameters( params.size() );
-      return result;
-    }
-    throw exception( invalid_request, "invalid request: the 'params' field must be either an array or an object" );
-  }
-
-  void testParameters( std::size_t json_params_size ) const
-  {
-    if( json_params_size != m_params.size() ) throw exception( invalid_params, "invalid parameter: expected " + std::to_string( m_params.size() ) + " argument(s), but found " + std::to_string( json_params_size ) );
+    if( n != m_params.size() ) throw exception( invalid_params, "invalid parameter: expected " + std::to_string( m_params.size() ) + " argument(s), but found " + std::to_string( n ) );
   }
 
   exception process_type_error( const exception& e ) const
   {
-    if( e.code() == invalid_params && !e.data().empty() ) { return exception( e.code(), std::string( e.message() ) + " for parameter " + ( m_isNamed ? '\'' + m_params[std::stoi( e.data().data() )].getName() + '\'' : std::string( e.data() ) ) ); }
+    if( e.code() == invalid_params && !e.data().empty() )
+    {
+      const std::string_view d = e.data();
+      std::size_t            idx{};
+      std::from_chars( d.data(), d.data() + d.size(), idx );
+      const std::string where = m_isNamed && idx < m_params.size() ? '\'' + m_params[idx].getName() + '\'' : std::string( d );
+      return exception( e.code(), std::string( e.message() ) + " for parameter " + where );
+    }
     return e;
   }
 
-private:
-  const std::function<ReturnType( const nlohmann::json& )> m_callable;
-  std::vector<param_t>                                     m_params;
-  const std::string                                        m_description;
-  bool                                                     m_isNamed{ false };
+  callable_t           m_callable;
+  std::vector<param_t> m_params;
+  std::string          m_description;
+  bool                 m_isNamed{ false };
 };
-// Method: returns JSON
-using Method       = Procedure<nlohmann::json>;
-// Notification: returns void
+
+using Method       = Procedure<result>;  // returns an opaque result
 using Notification = Procedure<void>;
 
-// -------------------- Parameter type checking --------------------
-template<typename T> inline void check_param_type( const std::size_t index, const nlohmann::json& x, const nlohmann::json::value_t expectedType )
+// ---------------------------------------------------------------- parameter checking
+namespace detail
 {
+[[noreturn]] inline void bad_param( std::size_t i, std::string msg ) { throw exception( invalid_params, std::move( msg ), std::to_string( i ) ); }
+
+template<typename T> void check_param_type( const arguments& a, std::size_t i )
+{
+  if constexpr( type_mapper<T>::value == value_kind::unknown ) return;
+  constexpr value_kind expected = type_mapper<T>::value;
+  const value_kind     actual   = a.kind( i );
+  const auto           mismatch = [&] { bad_param( i, "invalid parameter: must be " + std::string( type_name( expected ) ) + ", but is " + std::string( type_name( actual ) ) ); };
+  const auto           range    = [&] { bad_param( i, "invalid parameter: exceeds value range of " + std::string( type_name( expected ) ) ); };
+
   if constexpr( std::is_arithmetic_v<T> )
   {
-    // Handle unsigned expectation but JSON is signed
-    if( expectedType == nlohmann::json::value_t::number_unsigned && x.type() == nlohmann::json::value_t::number_integer )
+    if( expected == value_kind::unsigned_integer && actual == value_kind::integer )
     {
-      if( x.get<long long>() < 0 ) throw exception( invalid_params, "invalid parameter: must be " + std::string( type_name( expectedType ) ) + ", but is " + std::string( type_name( x.type() ) ), std::to_string( index ) );
+      if( a.as_int64( i ) < 0 ) mismatch();
     }
-    // Handle signed expectation but JSON is unsigned
-    else if( expectedType == nlohmann::json::value_t::number_integer && x.type() == nlohmann::json::value_t::number_unsigned )
+    else if( expected == value_kind::integer && actual == value_kind::unsigned_integer )
     {
-      if( x.get<unsigned long long>() > static_cast<unsigned long long>( ( std::numeric_limits<T>::max )() ) ) throw exception( invalid_params, "invalid parameter: exceeds value range of " + std::string( type_name( expectedType ) ), std::to_string( index ) );
+      if( a.as_uint64( i ) > static_cast<unsigned long long>( ( std::numeric_limits<T>::max )() ) ) range();
     }
-    // Handle float expectation but JSON is integer or unsigned
-    else if( expectedType == nlohmann::json::value_t::number_float && ( x.type() == nlohmann::json::value_t::number_integer || x.type() == nlohmann::json::value_t::number_unsigned ) )
+    else if( expected == value_kind::floating && ( actual == value_kind::integer || actual == value_kind::unsigned_integer ) )
     {
-      double val = x.get<double>();
-      if( val > ( std::numeric_limits<T>::max )() || val < std::numeric_limits<T>::lowest() ) throw exception( invalid_params, "invalid parameter: exceeds value range of " + std::string( type_name( expectedType ) ), std::to_string( index ) );
+      const double v = a.as_double( i );
+      if( v > ( std::numeric_limits<T>::max )() || v < std::numeric_limits<T>::lowest() ) range();
     }
-    // Type mismatch
-    else if( x.type() != expectedType )
-      throw exception( invalid_params, "invalid parameter: must be " + std::string( type_name( expectedType ) ) + ", but is " + std::string( type_name( x.type() ) ), std::to_string( index ) );
+    else if( actual != expected )
+      mismatch();
   }
-  else
+  else if( actual != expected )
+    mismatch();
+}
+
+template<typename T> T arg( const arguments& a, std::size_t i )
+{
+  check_param_type<T>( a, i );
+  return from_arguments<T>( a, i );
+}
+
+template<typename... P> struct type_list
+{
+};
+
+template<typename R, typename F, typename... P> auto make( F f, type_list<P...>, std::optional<std::string_view> desc )
+{
+  std::vector<param_t> params{ param_t::from_type<P>()... };
+
+  auto call = [f = std::move( f )]<std::size_t... I>( const arguments& a, std::index_sequence<I...> ) -> R
   {
-    // Non-arithmetic types: just check type
-    if( x.type() != expectedType ) throw exception( invalid_params, "invalid parameter: must be " + std::string( type_name( expectedType ) ) + ", but is " + std::string( type_name( x.type() ) ), std::to_string( index ) );
-  }
-}
+    ( check_param_type<std::decay_t<P>>( a, I ), ... );      // left-to-right, all checks first
+    return f( from_arguments<std::decay_t<P>>( a, I )... );  // then convert and call
+  };
 
-// ================= Free function Methods =================
-template<typename ReturnType, typename... ParamTypes, std::size_t... I> Method createMethod( std::function<ReturnType( ParamTypes... )> method, std::index_sequence<I...>, std::optional<std::string_view> m_description )
+  if constexpr( std::is_void_v<R> ) return Notification( [call]( const arguments& a ) { call( a, std::index_sequence_for<P...>{} ); }, std::move( params ), desc );
+  else
+    return Method( [call]( const arguments& a ) -> result { return make_result( call( a, std::index_sequence_for<P...>{} ) ); }, std::move( params ), desc );
+}
+}  // namespace detail
+
+// ---------------------------------------------------------------- GetHandle
+template<typename R, typename... P> auto GetHandle( R ( *f )( P... ), std::optional<std::string_view> d = std::nullopt ) { return detail::make<R>( f, detail::type_list<P...>{}, d ); }
+
+template<typename R, typename... P> auto GetHandle( std::function<R( P... )> f, std::optional<std::string_view> d = std::nullopt ) { return detail::make<R>( std::move( f ), detail::type_list<P...>{}, d ); }
+
+template<typename T, typename R, typename... P> auto GetHandle( R ( T::*m )( P... ), T& obj, std::optional<std::string_view> d = std::nullopt )
 {
-  std::vector<param_t> params = { param_t::from_type<ParamTypes>()... };
-  return Method(
-    [method]( const nlohmann::json& params ) -> nlohmann::json
-    {
-      // Check parameter types
-      ( check_param_type<std::decay_t<ParamTypes>>( I, params[I], type_mapper<std::decay_t<ParamTypes>>::value ), ... );
-      // Call function
-      return method( params[I].get<std::decay_t<ParamTypes>>()... );
-    },
-    std::move( params ), m_description );
+  return detail::make<R>( [&obj, m]( auto&&... a ) -> R { return ( obj.*m )( std::forward<decltype( a )>( a )... ); }, detail::type_list<P...>{}, d );
 }
 
-template<typename ReturnType, typename... ParamTypes> Method GetHandle( std::function<ReturnType( ParamTypes... )> f, std::optional<std::string_view> m_description = std::nullopt )
-{ return createMethod( f, std::index_sequence_for<ParamTypes...>{}, m_description ); }
-
-template<typename ReturnType, typename... ParamTypes> Method GetHandle( ReturnType ( *f )( ParamTypes... ), std::optional<std::string_view> m_description = std::nullopt )
-{ return createMethod( std::function<ReturnType( ParamTypes... )>( f ), std::index_sequence_for<ParamTypes...>{}, m_description ); }
-
-// ================= Member function Methods (non-const) =================
-template<typename T, typename ReturnType, typename... ParamTypes, std::size_t... I> Method createMethod( ReturnType ( T::*method )( ParamTypes... ), T& instance, std::index_sequence<I...>, std::optional<std::string_view> m_description )
+template<typename T, typename R, typename... P> auto GetHandle( R ( T::*m )( P... ) const, const T& obj, std::optional<std::string_view> d = std::nullopt )
 {
-  std::vector<param_t> params = { param_t::from_type<ParamTypes>()... };
-  return Method(
-    [&instance, method]( const nlohmann::json& params ) -> nlohmann::json
-    {
-      ( check_param_type<std::decay_t<ParamTypes>>( I, params[I], type_mapper<std::decay_t<ParamTypes>>::value ), ... );
-      return ( instance.*method )( params[I].get<std::decay_t<ParamTypes>>()... );
-    },
-    std::move( params ), m_description );
+  return detail::make<R>( [&obj, m]( auto&&... a ) -> R { return ( obj.*m )( std::forward<decltype( a )>( a )... ); }, detail::type_list<P...>{}, d );
 }
-
-template<typename T, typename ReturnType, typename... ParamTypes> Method GetHandle( ReturnType ( T::*method )( ParamTypes... ), T& instance, std::optional<std::string_view> m_description = std::nullopt )
-{ return createMethod( method, instance, std::index_sequence_for<ParamTypes...>{}, m_description ); }
-
-// ================= Member function Methods (const) =================
-template<typename T, typename ReturnType, typename... ParamTypes, std::size_t... I> Method createMethod( ReturnType ( T::*method )( ParamTypes... ) const, const T& instance, std::index_sequence<I...>, std::optional<std::string_view> m_description )
-{
-  std::vector<param_t> params = { param_t::from_type<ParamTypes>()... };
-  return Method(
-    [&instance, method]( const nlohmann::json& params ) -> nlohmann::json
-    {
-      ( check_param_type<std::decay_t<ParamTypes>>( I, params[I], type_mapper<std::decay_t<ParamTypes>>::value ), ... );
-      return ( instance.*method )( params[I].get<std::decay_t<ParamTypes>>()... );
-    },
-    std::move( params ), m_description );
-}
-
-template<typename T, typename ReturnType, typename... ParamTypes> Method GetHandle( ReturnType ( T::*method )( ParamTypes... ) const, const T& instance, std::optional<std::string> m_description = std::nullopt )
-{ return createMethod( method, instance, std::index_sequence_for<ParamTypes...>{}, m_description ); }
-
-// ================= Free function Notifications =================
-template<typename... ParamTypes, std::size_t... I> Notification createNotification( std::function<void( ParamTypes... )> method, std::index_sequence<I...>, std::optional<std::string_view> m_description )
-{
-  std::vector<param_t> params = { param_t::from_type<ParamTypes>()... };
-  return Notification(
-    [method]( const nlohmann::json& params )
-    {
-      ( check_param_type<std::decay_t<ParamTypes>>( I, params[I], type_mapper<std::decay_t<ParamTypes>>::value ), ... );
-      method( params[I].get<std::decay_t<ParamTypes>>()... );
-    },
-    std::move( params ), m_description );
-}
-
-template<typename... ParamTypes> Notification GetHandle( std::function<void( ParamTypes... )> f, std::optional<std::string_view> m_description = std::nullopt ) { return createNotification( f, std::index_sequence_for<ParamTypes...>{}, m_description ); }
-
-template<typename... ParamTypes> Notification GetHandle( void ( *f )( ParamTypes... ), std::optional<std::string_view> m_description = std::nullopt )
-{ return createNotification( std::function<void( ParamTypes... )>( f ), std::index_sequence_for<ParamTypes...>{}, m_description ); }
-
-// ================= Member function Notifications (non-const) =================
-template<typename T, typename... ParamTypes, std::size_t... I> Notification createNotification( void ( T::*method )( ParamTypes... ), T& instance, std::index_sequence<I...>, std::optional<std::string_view> m_description )
-{
-  std::vector<param_t> params = { param_t::from_type<ParamTypes>()... };
-  return Notification(
-    [&instance, method]( const nlohmann::json& params )
-    {
-      ( check_param_type<std::decay_t<ParamTypes>>( I, params[I], type_mapper<std::decay_t<ParamTypes>>::value ), ... );
-      ( instance.*method )( params[I].get<std::decay_t<ParamTypes>>()... );
-    },
-    std::move( params ), m_description );
-}
-
-template<typename T, typename... ParamTypes> Notification GetHandle( void ( T::*method )( ParamTypes... ), T& instance, std::optional<std::string_view> m_description = std::nullopt )
-{ return createNotification( method, instance, std::index_sequence_for<ParamTypes...>{}, m_description ); }
-
-// ================= Member function Notifications (const) =================
-template<typename T, typename... ParamTypes, std::size_t... I> Notification createNotification( void ( T::*method )( ParamTypes... ) const, const T& instance, std::index_sequence<I...>, std::optional<std::string_view> m_description )
-{
-  std::vector<param_t> params = { param_t::from_type<ParamTypes>()... };
-  return Notification(
-    [&instance, method]( const nlohmann::json& params )
-    {
-      ( check_param_type<std::decay_t<ParamTypes>>( I, params[I], type_mapper<std::decay_t<ParamTypes>>::value ), ... );
-      ( instance.*method )( params[I].get<std::decay_t<ParamTypes>>()... );
-    },
-    std::move( params ), m_description );
-}
-
-template<typename T, typename... ParamTypes> Notification GetHandle( void ( T::*method )( ParamTypes... ) const, const T& instance, std::optional<std::string_view> m_description = std::nullopt )
-{ return createNotification( method, instance, std::index_sequence_for<ParamTypes...>{}, m_description ); }
 
 }  // namespace jsonrpc

@@ -189,18 +189,18 @@ private:
 
   std::optional<std::string> HandleBatchRequest( const requests& re )
   {
-    std::string ret{ "[" };
+    std::string ret;
+    bool        first = true;
     for( std::size_t i = 0; i != re.size(); ++i )
     {
-      if( ret.size() > 1 ) ret += ",";
-      ret += HandleSingleRequest( re[i] ).value_or( "" );
+      auto one = HandleSingleRequest( re[i] );
+      if( !one ) continue;
+      ret += first ? "[" : ",";
+      first = false;
+      ret += *one;
     }
-    if( ret.size() == 1 ) return {};
-    else
-    {
-      ret += "]";
-      return ret;
-    }
+    if( first ) return std::nullopt;
+    return ret + "]";
   }
 
   std::optional<std::string> ProcessSingleRequest( const request& re ) const
