@@ -18,19 +18,17 @@ public:
   CXX_JSONRPC_API explicit Dispatcher()  = default;
   CXX_JSONRPC_API ~Dispatcher() noexcept = default;
 
-  CXX_JSONRPC_API bool Add( const std::string& name, Method callback, const std::optional<std::vector<std::string>>& mapping )
+  CXX_JSONRPC_API bool Add( const std::string& name, Method callback, const std::vector<std::string>& mapping = {} )
   {
     if( contains( name ) ) return false;
-    if( mapping ) callback.setParameterNames( mapping.value() );
-    methods.try_emplace( name, std::make_unique<Method>( std::move( callback ) ) );
+    methods.try_emplace( name, std::make_unique<Method>( std::move( callback ), mapping ) );
     return true;
   }
 
-  CXX_JSONRPC_API bool Add( const std::string& name, Notification callback, const std::optional<std::vector<std::string>>& mapping )
+  CXX_JSONRPC_API bool Add( const std::string& name, Notification callback, const std::vector<std::string>& mapping = {} )
   {
     if( contains( name ) ) return false;
-    if( mapping ) callback.setParameterNames( mapping.value() );
-    notifications.try_emplace( name, std::make_unique<Notification>( std::move( callback ) ) );
+    notifications.try_emplace( name, std::make_unique<Notification>( std::move( callback ), mapping ) );
     return true;
   }
 
@@ -41,8 +39,6 @@ public:
     jsonrpc::json_arguments args( params );                                // wraps the raw params
     auto                    r = method->second.get()->operator()( args );  // method returns jsonrpc::result
     return jsonrpc::to_json( r );
-
-    //return method->second.get()->operator()( params );
   }
 
   CXX_JSONRPC_API void InvokeNotification( const std::string& name, const nlohmann::json& params ) const
@@ -51,8 +47,6 @@ public:
     if( notification == notifications.end() ) throw exception( method_not_found, "notification not found: " + name );
     jsonrpc::json_arguments args( params );  // wraps the raw params
     notification->second.get()->operator()( args );
-
-    //return notification->second.get()->operator()( params );
   }
 
   CXX_JSONRPC_API inline bool contains( const std::string& name ) const noexcept { return ( methods.find( name ) != methods.end() || notifications.find( name ) != notifications.end() ); }

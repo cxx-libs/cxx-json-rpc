@@ -218,7 +218,10 @@ public:
   Procedure& operator=( const Procedure& )     = delete;
   Procedure( Procedure&& ) noexcept            = default;
   Procedure& operator=( Procedure&& ) noexcept = default;
-
+  Procedure( Procedure&& procedure, const std::vector<std::string>& mapping ) : Procedure( std::move( procedure ) )
+  {
+    if( !mapping.empty() ) setParameterNames( mapping );
+  }
   Procedure( callable_t f, std::vector<param_t> params, std::optional<std::string_view> description = std::nullopt ) : m_callable( std::move( f ) ), m_params( std::move( params ) ), m_description( description.value_or( std::string_view{} ) ) {}
 
   ReturnType operator()( const arguments& request ) const
@@ -255,16 +258,15 @@ public:
     }
   }
 
-  void setParameterNames( const std::vector<std::string>& names )
+  std::size_t                 arity() const noexcept { return m_params.size(); }
+  const std::vector<param_t>& getParameters() const noexcept { return m_params; }
+  std::string_view            getDescription() const noexcept { return m_description; }
+  void                        setParameterNames( const std::vector<std::string>& names )
   {
     if( arity() != names.size() ) throw exception( server_error, "Callback arity (" + std::to_string( arity() ) + ") does not match mapping size (" + std::to_string( names.size() ) + ')' );
     m_isNamed = !names.empty();
     for( std::size_t i = 0; i < names.size(); ++i ) m_params[i].setName( names[i] );
   }
-
-  std::size_t                 arity() const noexcept { return m_params.size(); }
-  const std::vector<param_t>& getParameters() const noexcept { return m_params; }
-  std::string_view            getDescription() const noexcept { return m_description; }
 
 private:
   void testParameters( std::size_t n ) const

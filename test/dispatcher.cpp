@@ -9,13 +9,13 @@ void               some_procedure( const std::string& param ) { procCache = para
 TEST_CASE( "add and invoke positional" )
 {
   jsonrpc::Dispatcher d;
-  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), std::nullopt ) );
-  CHECK( !d.Add( "some method", jsonrpc::GetHandle( &add_function ), std::nullopt ) );
+  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ) ) );
+  CHECK( !d.Add( "some method", jsonrpc::GetHandle( &add_function ) ) );
   CHECK( d.InvokeMethod( "some method", { 11, 22 } ) == 33 );
 
   procCache = "";
-  CHECK( d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ), std::nullopt ) );
-  CHECK( !d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ), std::nullopt ) );
+  CHECK( d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ) ) );
+  CHECK( !d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ) ) );
   d.InvokeNotification( "some notification", { "some string" } );
   CHECK( procCache == "some string" );
 }
@@ -23,7 +23,7 @@ TEST_CASE( "add and invoke positional" )
 TEST_CASE( "invoking supported named parameter" )
 {
   jsonrpc::Dispatcher d;
-  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), { { "a", "b" } } ) );
+  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), { "a", "b" } ) );
   REQUIRE( d.InvokeMethod( "some method", { { "a", 11 }, { "b", 22 } } ) == 33 );
 
   procCache = "";
@@ -36,7 +36,7 @@ TEST_CASE( "invoking supported named parameter" )
 TEST_CASE( "invoking missing named parameter" )
 {
   jsonrpc::Dispatcher d;
-  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), { { "a", "b" } } ) );
+  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), { "a", "b" } ) );
   REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", { { "a", 11 }, { "xx", 22 } } ), "-32602: invalid parameter: missing named parameter \"b\"" );
 
   procCache = "";
@@ -49,7 +49,7 @@ TEST_CASE( "invoking missing named parameter" )
 TEST_CASE( "invoking wrong type namedparameter" )
 {
   jsonrpc::Dispatcher d;
-  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), { { "a", "b" } } ) );
+  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), { "a", "b" } ) );
   REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", { { "a", "asdfasdf" }, { "b", -7 } } ), "-32602: invalid parameter: must be unsigned integer, but is string for parameter 'a'" );
   REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", { { "a", -10 }, { "b", -7 } } ), "-32602: invalid parameter: must be unsigned integer, but is integer for parameter 'a'" );
 }
@@ -57,10 +57,10 @@ TEST_CASE( "invoking wrong type namedparameter" )
 TEST_CASE( "error on invoking unsupported named parameter" )
 {
   jsonrpc::Dispatcher d;
-  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), std::nullopt ) );
+  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ) ) );
   REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", { { "a", 11 }, { "b", 22 } } ), "-32602: invalid parameter: procedure doesn't support named parameter" );
 
-  CHECK( d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ), std::nullopt ) );
+  CHECK( d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ) ) );
   nlohmann::json p = { { "param", "some string" } };
   REQUIRE_THROWS_WITH( d.InvokeNotification( "some notification", p ), "-32602: invalid parameter: procedure doesn't support named parameter" );
 }
@@ -68,7 +68,7 @@ TEST_CASE( "error on invoking unsupported named parameter" )
 TEST_CASE( "passing invalid literal as param" )
 {
   jsonrpc::Dispatcher d;
-  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), std::nullopt ) );
+  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ) ) );
   REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", true ), "-32600: invalid request: the 'params' field must be either an array or an object" );
 }
 
@@ -82,7 +82,7 @@ TEST_CASE( "dispatching unknown procedures" )
 TEST_CASE( "invalid param types" )
 {
   jsonrpc::Dispatcher d;
-  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ), std::nullopt ) );
+  CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ) ) );
   CHECK_THROWS_WITH( d.InvokeMethod( "some method", { "string1", "string2" } ), "-32602: invalid parameter: must be unsigned integer, but is string for parameter 0" );
 }
 

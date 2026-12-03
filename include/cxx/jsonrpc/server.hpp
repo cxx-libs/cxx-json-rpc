@@ -134,17 +134,13 @@ public:
   CXX_JSONRPC_API bool Add( const std::string& name, Method callback, const std::initializer_list<std::string>& mapping = {} )
   {
     if( name.rfind( "rpc.", 0 ) == 0 ) return false;
-    if( mapping.size() == 0 ) return m_dispatcher.Add( name, std::move( callback ), std::nullopt );
-    else
-      return m_dispatcher.Add( name, std::move( callback ), mapping );
+    return m_dispatcher.Add( name, std::move( callback ), mapping );
   }
 
   CXX_JSONRPC_API bool Add( const std::string& name, Notification callback, const std::initializer_list<std::string>& mapping = {} )
   {
     if( name.rfind( "rpc.", 0 ) == 0 ) return false;
-    if( mapping.size() == 0 ) return m_dispatcher.Add( name, std::move( callback ), std::nullopt );
-    else
-      return m_dispatcher.Add( name, std::move( callback ), mapping );
+    return m_dispatcher.Add( name, std::move( callback ), mapping );
   }
 
   CXX_JSONRPC_API nlohmann::json getMethodList() const { return m_dispatcher.listMethods(); }
