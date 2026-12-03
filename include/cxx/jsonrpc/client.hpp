@@ -8,10 +8,9 @@
 #include "cxx/jsonrpc/json.hpp"
 
 #include <cstdint>
-#include <iostream>
-#include <nlohmann/json.hpp>
 #include <string>
 #include <unordered_map>
+
 namespace jsonrpc
 {
 
@@ -26,13 +25,14 @@ public:
   Response() = delete;
   Response( const std::string_view answer, const type t )
   {
+    nlohmann::json result;
     try
     {
       result = nlohmann::json::parse( answer );
     }
     catch( const nlohmann::json::parse_error& e )
     {
-      exception( parse_error, std::string( "invalid JSON response from server: " ) + e.what() );
+      throw exception( parse_error, std::string( "invalid JSON response from server: " ) + e.what() );
     }
     if( t == type::batch )
     {
@@ -132,10 +132,6 @@ private:
   std::unordered_map<id_t, nlohmann::json> m_results;
   std::unordered_map<id_t, error>          m_errors;
   std::vector<error>                       m_nullid_errors;
-
-public:
-  //id_t           id;
-  nlohmann::json result;
 };
 
 class JsonRpcClient
