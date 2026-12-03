@@ -205,7 +205,7 @@ private:
     {
       try
       {
-        m_dispatcher.InvokeNotification( re.name().data(), re.params() );
+        m_dispatcher.InvokeNotification( re.name().data(), json_arguments( re.params() ) );
       }
       catch( ... )
       {
@@ -213,7 +213,7 @@ private:
       return std::nullopt;
     }
     else
-      return to_response( re.id().value(), m_dispatcher.InvokeMethod( re.name().data(), re.params() ) );
+      return to_response( re.id().value(), m_dispatcher.InvokeMethod( re.name().data(), json_arguments( re.params() ) ) );
   }
 };
 

@@ -32,21 +32,18 @@ public:
     return true;
   }
 
-  CXX_JSONRPC_API nlohmann::json InvokeMethod( const std::string& name, const nlohmann::json& params ) const
+  CXX_JSONRPC_API result InvokeMethod( const std::string& name, const json_arguments& params ) const
   {
     auto method = methods.find( name );
     if( method == methods.end() ) throw exception( method_not_found, "method not found: " + name );
-    jsonrpc::json_arguments args( params );                                // wraps the raw params
-    auto                    r = method->second.get()->operator()( args );  // method returns jsonrpc::result
-    return jsonrpc::to_json( r );
+    return method->second.get()->operator()( params );  // method returns jsonrpc::result
   }
 
-  CXX_JSONRPC_API void InvokeNotification( const std::string& name, const nlohmann::json& params ) const
+  CXX_JSONRPC_API void InvokeNotification( const std::string& name, const json_arguments& params ) const
   {
     auto notification = notifications.find( name );
     if( notification == notifications.end() ) throw exception( method_not_found, "notification not found: " + name );
-    jsonrpc::json_arguments args( params );  // wraps the raw params
-    notification->second.get()->operator()( args );
+    notification->second.get()->operator()( params );
   }
 
   CXX_JSONRPC_API inline bool contains( const std::string& name ) const noexcept { return ( methods.find( name ) != methods.end() || notifications.find( name ) != notifications.end() ); }
