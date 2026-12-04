@@ -3,14 +3,11 @@
 #include "warehouse.hpp"
 #include "websocketconnector.hpp"
 
-// #include <cxx/jsonrpc/json_bridge.hpp>   // if function.hpp doesn't already include it
 #include <cmath>
 #include <iostream>
 #include <set>
 #include <thread>
 #include <vector>
-
-using json = nlohmann::json;
 
 constexpr const char* host = "127.0.0.1";
 constexpr int         port = 8888;
@@ -43,7 +40,7 @@ template<typename F> static void expectRpcError( long long expected, const std::
 }
 
 // returns the "error.data" payload of a failing call, or null
-template<typename F> static json errorData( F&& f )
+template<typename F> static nlohmann::json errorData( F&& f )
 {
   try
   {
@@ -52,7 +49,7 @@ template<typename F> static json errorData( F&& f )
   catch( const jsonrpc::exception& e )
   {
     const std::string d( e.data() );
-    return d.empty() ? json( nullptr ) : json::parse( d, nullptr, false );
+    return d.empty() ? nlohmann::json( nullptr ) : nlohmann::json::parse( d, nullptr, false );
   }
   return nullptr;
 }
@@ -74,7 +71,7 @@ void doCalculatorStuff( CalculatorClient& c )
   check( near( c.addNamed( 1, 2 ), 3 ), "add with named parameters" );
   check( near( c.divide( 10, 4 ), 2.5 ), "divide(10, 4) == 2.5" );
   expectRpcError( code::division_by_zero, "divide(1, 0) raises -50001", [&] { c.divide( 1, 0 ); } );
-  json data = errorData( [&] { c.divide( 7, 0 ); } );
+  nlohmann::json data = errorData( [&] { c.divide( 7, 0 ); } );
   check( data.is_object() && data.value( "dividend", 0.0 ) == 7.0, "error.data carries the dividend: " + data.dump() );
 
   check( c.factorial( 0 ) == 1ULL, "0! == 1" );
@@ -125,7 +122,7 @@ void doOrderStuff( OrderClient& o )
   check( o.count() == 3, "count includes cancelled orders" );
 
   expectRpcError( code::order_not_found, "get(99999) raises -50010", [&] { o.get( 99999 ); } );
-  json d = errorData( [&] { o.get( 99999 ); } );
+  nlohmann::json d = errorData( [&] { o.get( 99999 ); } );
   check( d.is_object() && d.value( "id", 0 ) == 99999, "error.data carries the id: " + d.dump() );
   expectRpcError( code::empty_order, "empty order is refused", [&] { o.place( makeOrder( "nobody", {} ) ); } );
 }
@@ -150,20 +147,20 @@ void doToolsStuff( ToolsClient& t )
   check( wc["to"] == 2 && wc["be"] == 2 && wc["or"] == 1 && wc.size() == 4, "wordCount (map<string,int>)" );
   check( t.repeat( "ab", 3 ) == "ababab", "repeat with unsigned parameter" );
 
-  json doc = { { "name", "x" }, { "list", { 1, 2.5, "three", nullptr, true } }, { "nested", { { "k", { { "deep", json::array() } } } } } };
+  nlohmann::json doc = { { "name", "x" }, { "list", { 1, 2.5, "three", nullptr, true } }, { "nested", { { "k", { { "deep", nlohmann::json::array() } } } } } };
   check( t.echo( doc ) == doc, "echo round trips arbitrary json" );
-  check( t.kindOf( json( nullptr ) ) == "null", "kindOf(null)" );
-  check( t.kindOf( json( 42 ) ) == "number", "kindOf(42)" );
+  check( t.kindOf( nlohmann::json( nullptr ) ) == "null", "kindOf(null)" );
+  check( t.kindOf( nlohmann::json( 42 ) ) == "number", "kindOf(42)" );
   check( t.kindOf( doc ) == "object", "kindOf(object)" );
 
-  json merged = t.merge( { { "a", 1 }, { "b", { { "c", 2 } } } }, { { "b", { { "c", nullptr }, { "d", 4 } } }, { "e", 5 } } );
-  check( merged == json{ { "a", 1 }, { "b", { { "d", 4 } } }, { "e", 5 } }, "merge patch: " + merged.dump() );
+  nlohmann::json merged = t.merge( { { "a", 1 }, { "b", { { "c", 2 } } } }, { { "b", { { "c", nullptr }, { "d", 4 } } }, { "e", 5 } } );
+  check( merged == nlohmann::json{ { "a", 1 }, { "b", { { "d", 4 } } }, { "e", 5 } }, "merge patch: " + merged.dump() );
 
   check( t.range( 5, 3 ) == std::vector<int>{ 105, 106, 107 }, "capturing lambda bound through std::function" );
 
-  json bigArray = json::array();
+  nlohmann::json bigArray = nlohmann::json::array();
   for( int i = 0; i < 1000; ++i ) bigArray.push_back( i );
-  json back = t.echo( json{ { "values", bigArray } } );
+  nlohmann::json back = t.echo( nlohmann::json{ { "values", bigArray } } );
   check( back["values"].size() == 1000, "1000-element array echoed back" );
 }
 
@@ -221,31 +218,31 @@ void doConcurrentOrders( int threads, int each )
 }
 
 // ====================================================================== raw protocol tests
-static json raw( jsonrpc::JsonRpcServer& s, const std::string& request )
+static nlohmann::json raw( jsonrpc::JsonRpcServer& s, const std::string& request )
 {
   auto r = s.HandleRequest( request );
   if( !r ) return nullptr;
-  return json::parse( *r, nullptr, false );  // discarded() when the server emitted invalid JSON
+  return nlohmann::json::parse( *r, nullptr, false );  // discarded() when the server emitted invalid JSON
 }
-static std::string rq( const json& id, const std::string& method, const json& params )
+static std::string rq( const nlohmann::json& id, const std::string& method, const nlohmann::json& params )
 {
-  json j = { { "jsonrpc", "2.0" }, { "id", id }, { "method", method }, { "params", params } };
+  nlohmann::json j = { { "jsonrpc", "2.0" }, { "id", id }, { "method", method }, { "params", params } };
   return j.dump();
 }
-static std::string notif( const std::string& method, const json& params )
+static std::string notif( const std::string& method, const nlohmann::json& params )
 {
-  json j = { { "jsonrpc", "2.0" }, { "method", method }, { "params", params } };
+  nlohmann::json j = { { "jsonrpc", "2.0" }, { "method", method }, { "params", params } };
   return j.dump();
 }
-static void expectResult( jsonrpc::JsonRpcServer& s, const std::string& what, const std::string& request, const json& expected )
+static void expectResult( jsonrpc::JsonRpcServer& s, const std::string& what, const std::string& request, const nlohmann::json& expected )
 {
-  json r = raw( s, request );
+  nlohmann::json r = raw( s, request );
   check( r.is_object() && r.contains( "result" ) && r["result"] == expected, what + ( r.is_object() ? "" : " -> got " + r.dump() ) );
 }
 static void expectError( jsonrpc::JsonRpcServer& s, const std::string& what, const std::string& request, long long code, const std::string& text = "" )
 {
-  json r  = raw( s, request );
-  bool ok = r.is_object() && r.contains( "error" ) && r["error"].value( "code", 0LL ) == code;
+  nlohmann::json r  = raw( s, request );
+  bool           ok = r.is_object() && r.contains( "error" ) && r["error"].value( "code", 0LL ) == code;
   if( ok && !text.empty() ) ok = r["error"].value( "message", std::string() ).find( text ) != std::string::npos;
   check( ok, what + ( ok ? "" : " -> got " + r.dump() ) );
 }
@@ -253,19 +250,19 @@ static void expectError( jsonrpc::JsonRpcServer& s, const std::string& what, con
 void doProtocolTests( jsonrpc::JsonRpcServer& s )
 {
   std::cout << "-- protocol (direct HandleRequest)\n";
-  const json two = json::array( { 1, 2 } );
+  const nlohmann::json two = nlohmann::json::array( { 1, 2 } );
 
   expectResult( s, "positional params", rq( 1, "CalcAdd", two ), 3 );
   expectResult( s, "named params", rq( 2, "CalcAdd", { { "a", 1 }, { "b", 2 } } ), 3 );
   expectResult( s, "named params, any order", rq( 3, "CalcAdd", { { "b", 2 }, { "a", 1 } } ), 3 );
   {
-    json r = raw( s, rq( "abc", "CalcAdd", two ) );
-    check( r.is_object() && r.value( "id", json() ) == "abc", "string ids are echoed back" );
+    nlohmann::json r = raw( s, rq( "abc", "CalcAdd", two ) );
+    check( r.is_object() && r.value( "id", nlohmann::json() ) == "abc", "string ids are echoed back" );
   }
 
   expectError( s, "unknown method", rq( 1, "Nope", two ), -32601 );
   {
-    json r = raw( s, "{not json" );
+    nlohmann::json r = raw( s, "{not json" );
     check( r.is_object() && r["error"].value( "code", 0 ) == -32700 && r["id"].is_null(), "parse error, id null" );
   }
   expectError( s, "missing jsonrpc field", R"({"id":1,"method":"CalcAdd","params":[1,2]})", -32600 );
@@ -273,43 +270,43 @@ void doProtocolTests( jsonrpc::JsonRpcServer& s )
   expectError( s, "empty batch", "[]", -32600 );
   expectError( s, "scalar request", "42", -32600 );
 
-  expectError( s, "too few arguments", rq( 1, "CalcAdd", json::array( { 1 } ) ), -32602, "expected 2 argument(s), but found 1" );
-  expectError( s, "wrong type, positional", rq( 1, "CalcAdd", json::array( { "x", 1 } ) ), -32602, "must be float, but is string" );
+  expectError( s, "too few arguments", rq( 1, "CalcAdd", nlohmann::json::array( { 1 } ) ), -32602, "expected 2 argument(s), but found 1" );
+  expectError( s, "wrong type, positional", rq( 1, "CalcAdd", nlohmann::json::array( { "x", 1 } ) ), -32602, "must be float, but is string" );
   expectError( s, "wrong type, named", rq( 1, "CalcAdd", { { "a", "x" }, { "b", 1 } } ), -32602, "for parameter 'a'" );
   expectError( s, "missing named parameter", rq( 1, "CalcAdd", { { "a", 1 } } ), -32602, "missing named parameter" );
   expectError( s, "extra named parameter", rq( 1, "CalcAdd", { { "a", 1 }, { "b", 2 }, { "c", 3 } } ), -32602, "expected 2 argument(s), but found 3" );
   expectError( s, "object params on a procedure without names", rq( 1, "RawAdd", { { "a", 1 }, { "b", 2 } } ), -32602, "doesn't support named parameter" );
   expectResult( s, "procedure without names still takes arrays", rq( 1, "RawAdd", two ), 3 );
-  expectError( s, "value outside int range", rq( 1, "GetOrder", json::array( { 3000000000LL } ) ), -32602, "exceeds value range" );
-  expectError( s, "negative number for unsigned", rq( 1, "CalcFactorial", json::array( { -1 } ) ), -32602, "must be unsigned integer, but is integer" );
+  expectError( s, "value outside int range", rq( 1, "GetOrder", nlohmann::json::array( { 3000000000LL } ) ), -32602, "exceeds value range" );
+  expectError( s, "negative number for unsigned", rq( 1, "CalcFactorial", nlohmann::json::array( { -1 } ) ), -32602, "must be unsigned integer, but is integer" );
 
   {
-    json r = raw( s, rq( 1, "CalcDivide", json::array( { 1, 0 } ) ) );
+    nlohmann::json r = raw( s, rq( 1, "CalcDivide", nlohmann::json::array( { 1, 0 } ) ) );
     check( r.is_object() && r["error"].value( "code", 0 ) == code::division_by_zero && r["error"].contains( "data" ) && r["error"]["data"].value( "dividend", 0.0 ) == 1.0, "application error with data: " + r.dump() );
   }
-  expectError( s, "std::exception becomes internal error", rq( 1, "Crash", json::array() ), -32603, "boom" );
+  expectError( s, "std::exception becomes internal error", rq( 1, "Crash", nlohmann::json::array() ), -32603, "boom" );
   {
-    json r = raw( s, rq( 1, "PlaceOrder", json::array( { json{ { "customer", "x" } } } ) ) );
+    nlohmann::json r = raw( s, rq( 1, "PlaceOrder", nlohmann::json::array( { nlohmann::json{ { "customer", "x" } } } ) ) );
     check( r.is_object() && r.contains( "error" ), "struct with missing fields is rejected: " + r.dump() );
   }
 
   check( !s.HandleRequest( "" ).has_value(), "empty input gets no response" );
-  check( !s.HandleRequest( notif( "LogEvent", json::array( { "info", "raw" } ) ) ).has_value(), "notification gets no response" );
-  check( !s.HandleRequest( notif( "CrashNotify", json::array() ) ).has_value(), "throwing notification is swallowed" );
+  check( !s.HandleRequest( notif( "LogEvent", nlohmann::json::array( { "info", "raw" } ) ) ).has_value(), "notification gets no response" );
+  check( !s.HandleRequest( notif( "CrashNotify", nlohmann::json::array() ) ).has_value(), "throwing notification is swallowed" );
   expectResult( s, "server still alive afterwards", rq( 9, "CalcAdd", two ), 3 );
 
   {  // batch with a success, a failure, and an invalid request
-    json batch = json::array( { json::parse( rq( 1, "CalcAdd", two ) ), json::parse( rq( 2, "Nope", two ) ), json{ { "foo", 1 } } } );
-    json r     = raw( s, batch.dump() );
+    nlohmann::json batch = nlohmann::json::array( { nlohmann::json::parse( rq( 1, "CalcAdd", two ) ), nlohmann::json::parse( rq( 2, "Nope", two ) ), nlohmann::json{ { "foo", 1 } } } );
+    nlohmann::json r     = raw( s, batch.dump() );
     check( r.is_array() && r.size() == 3 && r[0].value( "result", 0 ) == 3 && r[1]["error"].value( "code", 0 ) == -32601 && r[2]["error"].value( "code", 0 ) == -32600, "batch: result + unknown method + invalid request" );
   }
   {
-    json batch = json::array( { json::parse( notif( "LogEvent", json::array( { "info", "a" } ) ) ), json::parse( notif( "LogEvent", json::array( { "info", "b" } ) ) ) } );
+    nlohmann::json batch = nlohmann::json::array( { nlohmann::json::parse( notif( "LogEvent", nlohmann::json::array( { "info", "a" } ) ) ), nlohmann::json::parse( notif( "LogEvent", nlohmann::json::array( { "info", "b" } ) ) ) } );
     check( !s.HandleRequest( batch.dump() ).has_value(), "batch of only notifications gets no response" );
   }
   {  // KNOWN BUG in JsonRpcServer::HandleBatchRequest: a notification after a request leaves a stray comma
-    json batch = json::array( { json::parse( rq( 1, "CalcAdd", two ) ), json::parse( notif( "LogEvent", json::array( { "info", "c" } ) ) ) } );
-    json r     = raw( s, batch.dump() );
+    nlohmann::json batch = nlohmann::json::array( { nlohmann::json::parse( rq( 1, "CalcAdd", two ) ), nlohmann::json::parse( notif( "LogEvent", nlohmann::json::array( { "info", "c" } ) ) ) } );
+    nlohmann::json r     = raw( s, batch.dump() );
     check( r.is_array() && r.size() == 1, "batch: request followed by a notification yields valid json" + std::string( r.is_discarded() ? " (server returned invalid JSON)" : "" ) );
   }
 

@@ -21,6 +21,7 @@ template<> struct type_mapper<nlohmann::json>
 class json_arguments final : public arguments
 {
 public:
+  explicit json_arguments() noexcept {}
   explicit json_arguments( const nlohmann::json& j ) noexcept : m_ref( &j ) {}
 
   explicit json_arguments( nlohmann::json&& j ) : m_own( std::move( j ) ), m_ref( &m_own ) {}
@@ -37,6 +38,8 @@ public:
   const nlohmann::json& json() const noexcept { return *m_ref; }
 
   bool               is_array() const noexcept override { return m_ref->is_array(); }
+  bool               is_null() const noexcept override { return m_ref->is_null(); }
+  std::string        dump() const noexcept override { return m_ref->dump(); }
   bool               is_object() const noexcept override { return m_ref->is_object(); }
   std::size_t        size() const noexcept override { return m_ref->size(); }
   bool               contains( std::string_view n ) const override { return m_ref->contains( std::string( n ) ); }

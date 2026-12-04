@@ -36,11 +36,11 @@ TEST_CASE( "batchresponse" )
   std::vector<jsonrpc::error> errors = br.null_id_errors();
   CHECK( errors[0].code() == -112 );
   CHECK( errors[0].message() == "Error" );
-  CHECK( errors[0].data() == nullptr );
+  CHECK( errors[0].data().is_null() == true );
 
   CHECK( errors[1].code() == -32603 );
   CHECK( errors[1].message() == "The 'jsonrpc' key is either missing or its value is invalid (expected '2.0')." );
-  CHECK( errors[1].data() == 3 );
+  CHECK( errors[1].data().json() == 3 );
 }
 
 TEST_CASE( "batchrequest" )

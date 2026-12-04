@@ -187,8 +187,9 @@ private:
 class arguments
 {
 public:
-  virtual ~arguments() = default;
-
+  virtual ~arguments()                                                                            = default;
+  virtual bool                       is_null() const noexcept                                     = 0;
+  virtual std::string                dump() const noexcept                                        = 0;
   virtual bool                       is_array() const noexcept                                    = 0;
   virtual bool                       is_object() const noexcept                                   = 0;
   virtual std::size_t                size() const noexcept                                        = 0;
