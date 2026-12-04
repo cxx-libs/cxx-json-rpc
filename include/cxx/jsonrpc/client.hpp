@@ -160,9 +160,11 @@ protected:
   IClientConnector& connector;
 
 private:
-  Response call_method( const id_t& id, const std::string_view name, const nlohmann::json& params = nullptr ) const { return Response( connector.SendRequest( to_request( id, name, params ), id ), Response::type::single ); }
+  Response call_method( const id_t& id, const std::string_view name, const named_parameter& params ) const { return Response( connector.SendRequest( to_request( id, name, params ), id ), Response::type::single ); }
+  void     call_notification( const std::string_view name, const named_parameter& params ) { connector.SendRequest( to_request( std::nullopt, name, params ) ); }
 
-  void call_notification( const std::string_view name, const nlohmann::json& params = nullptr ) { connector.SendRequest( to_request( std::nullopt, name, params ) ); }
+  Response call_method( const id_t& id, const std::string_view name, const positional_parameter& params = {} ) const { return Response( connector.SendRequest( to_request( id, name, params ), id ), Response::type::single ); }
+  void     call_notification( const std::string_view name, const positional_parameter& params = {} ) { connector.SendRequest( to_request( std::nullopt, name, params ) ); }
 };
 
 }  // namespace jsonrpc

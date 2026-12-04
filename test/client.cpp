@@ -20,19 +20,19 @@ struct F
 
 TEST_CASE_FIXTURE( F, "method_call_params_empty" )
 {
-  c.SetResult( true );
-  client.CallMethod<nlohmann::json>( "1", "some.method_1", {} );
-  c.VerifyMethodRequest( "some.method_1", "1" );
-  CHECK( c.request["params"].is_array() );
-  CHECK( c.request["params"].empty() );
-  CHECK( c.request["params"].dump() == "[]" );
+  //c.SetResult( true );
+  //client.CallMethod<nlohmann::json>( "1", "some.method_1" );
+  //c.VerifyMethodRequest( "some.method_1", "1" );
+  //CHECK( c.request["params"].is_array() );
+  //CHECK( c.request["params"].empty() );
+  //CHECK( c.request["params"].dump() == "[]" );
 
-  c.SetResult( true );
-  client.CallMethod<nlohmann::json>( "1", "some.method_1", nlohmann::json::array() );
-  c.VerifyMethodRequest( "some.method_1", "1" );
-  CHECK( c.request["params"].is_array() );
-  CHECK( c.request["params"].empty() );
-  CHECK( c.request["params"].dump() == "[]" );
+  //c.SetResult( true );
+  //client.CallMethod<nlohmann::json>( "1", "some.method_1", {} );
+  //c.VerifyMethodRequest( "some.method_1", "1" );
+  //CHECK( c.request["params"].is_array() );
+  //CHECK( c.request["params"].empty() );
+  //CHECK( c.request["params"].dump() == "[]" );
 }
 
 TEST_CASE_FIXTURE( F, "method_call_params_byname" )

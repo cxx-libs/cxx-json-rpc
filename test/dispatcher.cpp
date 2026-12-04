@@ -16,7 +16,7 @@ TEST_CASE( "add and invoke positional" )
   procCache = "";
   CHECK( d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ) ) );
   CHECK( !d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ) ) );
-  d.InvokeNotification( "some notification", jsonrpc::json_arguments( { "some string" } ) );
+  d.InvokeNotification( "some notification", std::array<std::string, 1>{ "some string" } );
   CHECK( procCache == "some string" );
 }
 
@@ -62,21 +62,21 @@ TEST_CASE( "error on invoking unsupported named parameter" )
 
   CHECK( d.Add( "some notification", jsonrpc::GetHandle( &some_procedure ) ) );
   nlohmann::json p = { { "param", "some string" } };
-  REQUIRE_THROWS_WITH( d.InvokeNotification( "some notification", jsonrpc::json_arguments( p ) ), "-32602: invalid parameter: procedure doesn't support named parameter" );
+  REQUIRE_THROWS_WITH( d.InvokeNotification( "some notification", p ), "-32602: invalid parameter: procedure doesn't support named parameter" );
 }
 
 TEST_CASE( "passing invalid literal as param" )
 {
   jsonrpc::Dispatcher d;
   CHECK( d.Add( "some method", jsonrpc::GetHandle( &add_function ) ) );
-  REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", jsonrpc::json_arguments( true ) ), "-32600: invalid request: the 'params' field must be either an array or an object" );
+  REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", true ), "-32600: invalid request: the 'params' field must be either an array or an object" );
 }
 
 TEST_CASE( "dispatching unknown procedures" )
 {
   jsonrpc::Dispatcher d;
-  REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", jsonrpc::json_arguments( { 1 } ) ), "-32601: method not found: some method" );
-  REQUIRE_THROWS_WITH( d.InvokeNotification( "some notification", jsonrpc::json_arguments( { 1 } ) ), "-32601: notification not found: some notification" );
+  REQUIRE_THROWS_WITH( d.InvokeMethod( "some method", { 1 } ), "-32601: method not found: some method" );
+  REQUIRE_THROWS_WITH( d.InvokeNotification( "some notification", { 1 } ), "-32601: notification not found: some notification" );
 }
 
 TEST_CASE( "invalid param types" )

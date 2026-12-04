@@ -8,12 +8,10 @@
 #include <optional>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 namespace jsonrpc
 {
-
-using positional_parameter = std::vector<nlohmann::json>;
-using named_parameter      = std::unordered_map<std::string, nlohmann::json>;
 
 template<> struct type_mapper<nlohmann::json>
 {
@@ -23,10 +21,18 @@ template<> struct type_mapper<nlohmann::json>
 class json_arguments final : public arguments
 {
 public:
-  explicit json_arguments( const nlohmann::json& j ) noexcept : m_ref( &j ) {}                 // borrows
-  explicit json_arguments( nlohmann::json&& j ) : m_own( std::move( j ) ), m_ref( &m_own ) {}  // owns
-  json_arguments( const json_arguments& )            = delete;
+  explicit json_arguments( const nlohmann::json& j ) noexcept : m_ref( &j ) {}
+
+  explicit json_arguments( nlohmann::json&& j ) : m_own( std::move( j ) ), m_ref( &m_own ) {}
+
+  template<typename T> json_arguments( T&& value ) : m_own( std::forward<T>( value ) ), m_ref( &m_own ) {}
+
+  json_arguments( const json_arguments& other ) : m_own( other.m_own ), m_ref( other.m_ref == &other.m_own ? &m_own : other.m_ref ) {}
+
+  json_arguments( json_arguments&& other ) noexcept : m_own( std::move( other.m_own ) ), m_ref( other.m_ref == &other.m_own ? &m_own : other.m_ref ) {}
+
   json_arguments& operator=( const json_arguments& ) = delete;
+  json_arguments& operator=( json_arguments&& )      = delete;
 
   const nlohmann::json& json() const noexcept { return *m_ref; }
 
@@ -95,6 +101,9 @@ static inline std::string to_request( const std::optional<id_t>& id, const std::
   return j.dump();
 }
 
+using positional_parameter = std::vector<json_arguments>;
+using named_parameter      = std::unordered_map<std::string, json_arguments>;
+
 static inline std::string to_request( const std::optional<id_t>& id, const std::string_view name, const positional_parameter& params )
 {
   nlohmann::json j = { { "method", name }, { "jsonrpc", "2.0" } };
@@ -104,7 +113,12 @@ static inline std::string to_request( const std::optional<id_t>& id, const std::
     else
       j["id"] = std::get<std::string>( id.value() );
   }
-  if( !params.empty() ) j["params"] = params;
+  if( !params.empty() )
+  {
+    j["params"] = nlohmann::json::array();
+    for( const auto& r: params ) j["params"].push_back( r.json() );
+    //j["params"] = params.json();
+  }
   return j.dump();
 }
 
@@ -117,7 +131,11 @@ static inline std::string to_request( const std::optional<id_t>& id, const std::
     else
       j["id"] = std::get<std::string>( id.value() );
   }
-  if( !params.empty() ) j["params"] = params;
+  if( !params.empty() )
+  {
+    j["params"] = nlohmann::json::object();
+    for( const auto& [key, value]: params ) j["params"][key] = value.json();
+  }
   return j.dump();
 }
 
