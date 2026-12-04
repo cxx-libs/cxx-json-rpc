@@ -58,24 +58,28 @@ constexpr std::string_view type_name( value_kind k ) noexcept
   }
 }
 
-template<typename T> [[nodiscard]] constexpr std::string_view cpp_type_name() noexcept
+template<typename T> [[nodiscard]] constexpr std::string_view cpp_type() noexcept
 {
 #if defined( __clang__ )
   constexpr std::string_view name{ __PRETTY_FUNCTION__ };
   constexpr std::string_view prefix{ "[T = " };
   constexpr std::string_view suffix{ "]" };
+
 #elif defined( __GNUC__ )
   constexpr std::string_view name{ __PRETTY_FUNCTION__ };
   constexpr std::string_view prefix{ "[with T = " };
-  constexpr std::string_view suffix{ "]" };
+  constexpr std::string_view suffix{ ";" };
+
 #elif defined( _MSC_VER )
   constexpr std::string_view name{ __FUNCSIG__ };
-  constexpr std::string_view prefix{ "cpp_type_name<" };
+  constexpr std::string_view prefix{ "cpp_type<" };
   constexpr std::string_view suffix{ ">(void)" };
 #endif
-  constexpr std::size_t beg{ name.find( prefix ) };
-  constexpr std::size_t end{ name.find( suffix ) };
-  return name.substr( beg + prefix.size(), end - ( beg + prefix.size() ) );
+
+  constexpr std::size_t beg = name.find( prefix ) + prefix.size();
+  constexpr std::size_t end = name.find( suffix, beg );
+
+  return name.substr( beg, end - beg );
 }
 
 // ---------------------------------------------------------------- type mapping
@@ -164,7 +168,7 @@ class param_t
 {
 public:
   param_t() = default;
-  template<typename T> static param_t from_type() noexcept { return param_t( cpp_type_name<T>(), type_mapper<std::decay_t<T>>::value ); }
+  template<typename T> static param_t from_type() noexcept { return param_t( cpp_type<T>(), type_mapper<std::decay_t<T>>::value ); }
 
   std::string_view   getType() const noexcept { return m_cpp_type; }
   std::string_view   getJSONType() const noexcept { return type_name( m_kind ); }

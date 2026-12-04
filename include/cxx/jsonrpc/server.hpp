@@ -143,11 +143,11 @@ public:
     return m_dispatcher.Add( name, std::move( callback ), mapping );
   }
 
-  CXX_JSONRPC_API nlohmann::json getMethodList() const { return m_dispatcher.listMethods(); }
+  CXX_JSONRPC_API std::string getMethodList() const { return m_dispatcher.listMethods(); }
 
-  CXX_JSONRPC_API nlohmann::json getNotificationList() const { return m_dispatcher.listNotifications(); }
+  CXX_JSONRPC_API std::string getNotificationList() const { return m_dispatcher.listNotifications(); }
 
-  CXX_JSONRPC_API nlohmann::json getProcedures() { return m_dispatcher.listProcedures(); }
+  CXX_JSONRPC_API std::string getProcedures() { return m_dispatcher.listProcedures(); }
 
   CXX_JSONRPC_API std::optional<std::string> HandleRequest( const std::string_view requestString )
   {

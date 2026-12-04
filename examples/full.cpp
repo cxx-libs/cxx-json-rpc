@@ -379,9 +379,9 @@ int main()
   rpcServer.Add( "Crash", jsonrpc::GetHandle( &crash ), {} );
   rpcServer.Add( "CrashNotify", jsonrpc::GetHandle( &crashNotify ), {} );
 
-  std::cout << rpcServer.getMethodList().dump( 2 ) << std::endl;
-  std::cout << rpcServer.getNotificationList().dump( 2 ) << std::endl;
-  std::cout << rpcServer.getProcedures().dump( 2 ) << std::endl;
+  std::cout << nlohmann::json::parse( rpcServer.getMethodList() ).dump() << std::endl;
+  std::cout << nlohmann::json::parse( rpcServer.getNotificationList() ).dump() << std::endl;
+  std::cout << nlohmann::json::parse( rpcServer.getProcedures() ).dump() << std::endl;
 
   std::cout << "Running websocket example" << "\n";
   WebsocketServer WebsocketServer( rpcServer, host, port );

@@ -15,9 +15,9 @@ int main()
   rpcServer.Add( "AllProducts", jsonrpc::GetHandle( &WarehouseServer::AllProducts, app ), {} );
   rpcServer.Add( "Notify", jsonrpc::GetHandle( &WarehouseServer::Notify, app ), { "a", "b" } );
 
-  std::cout << rpcServer.getMethodList().dump( 2 ) << std::endl;
-  std::cout << rpcServer.getNotificationList().dump( 2 ) << std::endl;
-  std::cout << rpcServer.getProcedures().dump( 2 ) << std::endl;
+  std::cout << nlohmann::json::parse( rpcServer.getMethodList() ).dump() << std::endl;
+  std::cout << nlohmann::json::parse( rpcServer.getNotificationList() ).dump() << std::endl;
+  std::cout << nlohmann::json::parse( rpcServer.getProcedures() ).dump() << std::endl;
 
   std::cout << "Running websocket example" << "\n";
   WebsocketServer WebsocketServer( rpcServer, "127.0.0.1", 8888 );

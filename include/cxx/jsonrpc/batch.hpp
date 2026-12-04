@@ -12,7 +12,7 @@ namespace jsonrpc
 class BatchRequest
 {
 public:
-  CXX_JSONRPC_API BatchRequest() noexcept = default;
+  CXX_JSONRPC_API BatchRequest() : m_id( "batch_id" + std::to_string( ++m_index ) ) {}
 
   CXX_JSONRPC_API BatchRequest& AddMethodCall( const id_t& id, const std::string_view name, const positional_parameter& params = {} )
   {
@@ -49,8 +49,12 @@ public:
     return ret + "]";
   }
 
+  const id_t& id() const noexcept { return m_id; }
+
 private:
-  std::vector<std::string> m_batch;
+  inline static std::size_t m_index{ 0 };
+  id_t                      m_id;
+  std::vector<std::string>  m_batch;
 };
 
 }  // namespace jsonrpc

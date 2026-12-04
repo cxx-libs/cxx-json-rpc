@@ -36,7 +36,7 @@ public:
   {
     auto method = methods.find( name );
     if( method == methods.end() ) throw exception( method_not_found, "method not found: " + name );
-    return method->second.get()->operator()( params );  // method returns jsonrpc::result
+    return method->second.get()->operator()( params );
   }
 
   CXX_JSONRPC_API void InvokeNotification( const std::string& name, const json_arguments& params ) const
@@ -48,53 +48,40 @@ public:
 
   CXX_JSONRPC_API inline bool contains( const std::string& name ) const noexcept { return ( methods.find( name ) != methods.end() || notifications.find( name ) != notifications.end() ); }
 
-  CXX_JSONRPC_API nlohmann::json listMethods() const
-  {
-    nlohmann::json json = nlohmann::json::array();
-    for( const auto& [name, ptr]: methods )
-    {
-      nlohmann::json j;
-      j["name"]        = name;
-      j["description"] = ptr->getDescription();
-      j["params"]      = nlohmann::json::array();
-      for( const auto& param: ptr->getParameters() )
-      {
-        nlohmann::json p;
-        p["cpp_type"]  = param.getType();
-        p["json_type"] = param.getJSONType();
-        p["name"]      = param.getName();
-        j["params"].push_back( p );
-      }
-      json.push_back( j );
-    }
-    return json;
-  }
+  CXX_JSONRPC_API std::string listMethods() const { return list( methods ); }
 
-  CXX_JSONRPC_API nlohmann::json listNotifications() const
-  {
-    nlohmann::json json = nlohmann::json::array();
-    for( const auto& [name, ptr]: notifications )
-    {
-      nlohmann::json j;
-      j["name"]        = name;
-      j["description"] = ptr->getDescription();
-      j["params"]      = nlohmann::json::array();
-      for( const auto& param: ptr->getParameters() )
-      {
-        nlohmann::json p;
-        p["cpp_type"]  = param.getType();
-        p["json_type"] = param.getJSONType();
-        p["name"]      = param.getName();
-        j["params"].push_back( p );
-      }
-      json.push_back( j );
-    }
-    return json;
-  }
+  CXX_JSONRPC_API std::string listNotifications() const { return list( notifications ); }
 
-  CXX_JSONRPC_API nlohmann::json listProcedures() const { return { { "notification", listNotifications() }, { "methods", listMethods() } }; }
+  CXX_JSONRPC_API std::string listProcedures() const { return R"({"notification":)" + listNotifications() + R"(,"methods":)" + listMethods() + '}'; }
 
 private:
+  const std::string to_string( const param_t& param ) const
+  {
+    std::string json;
+    json += R"({"cpp_type":")" + std::string( param.getType() ) + R"(","json_type":")" + std::string( param.getJSONType() ) + R"(","name":")" + param.getName() + R"("})";
+    return json;
+  }
+  template<typename T> std::string list( const std::unordered_map<std::string, std::unique_ptr<T>>& r ) const
+  {
+    std::string json( 1, '[' );
+    bool        firstMethod = true;
+    for( const auto& [name, ptr]: r )
+    {
+      if( !firstMethod ) json += ',';
+      firstMethod = false;
+      json += R"({"name":")" + name + R"(","description":")" + std::string( ptr->getDescription() ) + R"(","params":[)";
+      bool firstParam = true;
+      for( const auto& param: ptr->getParameters() )
+      {
+        if( !firstParam ) json += ',';
+        firstParam = false;
+        json += to_string( param );
+      }
+      json += "]}";
+    }
+    json += ']';
+    return json;
+  }
   std::unordered_map<std::string, std::unique_ptr<Method>>       methods;
   std::unordered_map<std::string, std::unique_ptr<Notification>> notifications;
 };

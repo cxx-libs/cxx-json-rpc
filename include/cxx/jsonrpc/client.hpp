@@ -23,12 +23,13 @@ public:
     batch
   };
   Response() = delete;
-  Response( const std::string_view answer, const type t )
+  Response( const std::optional<std::string_view> answer, const type t )
   {
+    if( !answer.has_value() ) return;
     nlohmann::json result;
     try
     {
-      result = nlohmann::json::parse( answer );
+      result = nlohmann::json::parse( answer.value() );
     }
     catch( const nlohmann::json::parse_error& e )
     {
@@ -153,13 +154,13 @@ public:
   CXX_JSONRPC_API void CallNotificationNamed( const std::string_view name ) { call_notification( name ); }
   CXX_JSONRPC_API void CallNotificationNamed( const std::string_view name, const named_parameter& params ) { call_notification( name, params ); }
 
-  CXX_JSONRPC_API Response BatchCall( const BatchRequest& request ) { return Response( connector.SendRequest( request() ), Response::type::batch ); }
+  CXX_JSONRPC_API Response BatchCall( const BatchRequest& request ) { return Response( connector.SendRequest( request(), request.id() ), Response::type::batch ); }
 
 protected:
   IClientConnector& connector;
 
 private:
-  Response call_method( const id_t& id, const std::string_view name, const nlohmann::json& params = nullptr ) const { return Response( connector.SendRequest( to_request( id, name, params ) ), Response::type::single ); }
+  Response call_method( const id_t& id, const std::string_view name, const nlohmann::json& params = nullptr ) const { return Response( connector.SendRequest( to_request( id, name, params ), id ), Response::type::single ); }
 
   void call_notification( const std::string_view name, const nlohmann::json& params = nullptr ) { connector.SendRequest( to_request( std::nullopt, name, params ) ); }
 };
