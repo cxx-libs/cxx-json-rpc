@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <future>
 #include <mutex>
-#include <nlohmann/json.hpp>
 #include <string>
 #include <unordered_map>
 #include <variant>

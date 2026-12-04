@@ -46,7 +46,7 @@ public:
       if( ret.size() > 1 ) ret += ',';
       ret += request;
     }
-    return ret + "]";
+    return ret + ']';
   }
 
   const id_t& id() const noexcept { return m_id; }
